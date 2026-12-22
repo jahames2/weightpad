@@ -1,0 +1,12 @@
+# What WeightPad needs. This is the only list: pyproject.toml reads it too.
+# run.sh installs the CPU-only build of torch first, so PyPI's multi-gigabyte CUDA build is never downloaded.
+torch>=2.6,<3
+# chat hands the model its cache under the name it has had since 5.27
+transformers>=5.27,<6
+# transformers refuses to open .gguf files without accelerate
+accelerate>=1.1,<2
+huggingface_hub>=1.0,<3
+gguf>=0.19,<1
+numpy>=1.26,<3
+# Essentials has every Qt module the app uses; the full PySide6 adds about 450 MB for nothing
+PySide6-Essentials>=6.6,<7

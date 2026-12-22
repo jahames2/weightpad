@@ -1,0 +1,29 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Same words, less sure",
+ "description": "Halves the 896 numbers of the very last normalisation. The model's favourite next word stays the same, so all three test answers were identical, but it is far less sure of it: on our test texts the model is 3.4 times as confused. In the chat, where some luck is involved, you may notice it.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "scale",
+   "targets": [
+    "model.norm.weight"
+   ],
+   "factor": 0.5,
+   "label": "Final norm \u00d7 0.5"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 3.408,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026",
+   "after": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026"
+  }
+ }
+}

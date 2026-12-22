@@ -1,0 +1,220 @@
+{
+ "about": "Written by tools/make_examples.py --measure. confusion: scoring.perplexity on the texts in weightpad/score_set.json; null means that the model broke down. replies: the model's favourite answer to each prompt; … at the end means it was cut off there.",
+ "texts": "b7762f234534eeec",
+ "reply_tokens": 60,
+ "prompts": [
+  "What is the capital of France?",
+  "Write one sentence about the sea.",
+  "I have three apples and eat one. How many are left?"
+ ],
+ "models": {
+  "HuggingFaceTB/SmolLM2-135M-Instruct": {
+   "numbers": 134515008,
+   "confusion": 35.297,
+   "loss": 3.5638,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea, a vast and mysterious realm, is a place where the boundaries between reality and dreams blur, and the ocean's power to shape our lives is palpable.",
+    "There are three apples and one is eaten."
+   ]
+  },
+  "HuggingFaceTB/SmolLM2-360M-Instruct": {
+   "numbers": 361821120,
+   "confusion": 22.105,
+   "loss": 3.09581,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea is a vast, mysterious, and ever-changing body of water that covers about 71% of the Earth's surface, with its depths ranging from the freezing cold waters of the polar regions to the warm, tropical waters of the equator.",
+    "You have 2 apples left."
+   ]
+  },
+  "Qwen/Qwen2.5-0.5B-Instruct": {
+   "numbers": 494032768,
+   "confusion": 23.394,
+   "loss": 3.15247,
+   "replies": [
+    "The capital of France is Paris.",
+    "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the world.",
+    "If you start with 3 apples and eat one, you will be left with:\n\n3 - 1 = 2 apples\n\nSo, there are 2 apples left after eating one."
+   ]
+  }
+ },
+ "presets": {
+  "01-mild-prune-mlp": {
+   "edits": "ecbaceefcadf105f",
+   "changed": 62966395,
+   "confusion": 27.071,
+   "loss": 3.29845,
+   "replies": [
+    "The capital of France is Paris.",
+    "The vast ocean stretches endlessly, its blue depths filled with countless wonders and mysteries that captivate and inspire awe in those who venture beyond its shores.",
+    "If you start with three apples and eat one, you will be left with two apples."
+   ]
+  },
+  "02-noise-ladder": {
+   "edits": "afaa237c7f5b1a99",
+   "changed": 357854108,
+   "confusion": 821.327,
+   "loss": 6.71092,
+   "replies": [
+    "This is a complex combination that a combination that might be a (a-(10)（A, A, a》  a ( 班 全 所 獍 赖 督 凩 照 �4' 睅 砗 � …",
+    "-inquis透I- in its carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully-\nThe carefully carefully carefully carefully carefully carefully carefully carefully carefully care �e / 'a'/'p\"ea'/e'/\nIn 秩ine I �A. …",
+    "- A 1.2.0.  /  A\n\nI   1.0.   -  =  -  -  -  -  -   -  -  -  - …"
+   ]
+  },
+  "03-knock-out-head": {
+   "edits": "03f384d2c0020617",
+   "changed": 57344,
+   "confusion": 29.449,
+   "loss": 3.38267,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea is vast and boundless, a place of endless beauty and wonder, where waves crash against the shore, and currents swirl around in the distance, creating a mesmerizing tapestry of colors and shapes.",
+    "You will have two apples remaining."
+   ]
+  },
+  "04-zero-mid-layer-mlp": {
+   "edits": "f1f03175971824ed",
+   "changed": 13074432,
+   "confusion": 24.236,
+   "loss": 3.18783,
+   "replies": [
+    "The capital of France is Paris.",
+    "The vast and endless expanse of the ocean, with its blue waters, towering cliffs, and crystal-clear seas, is a breathtaking sight that captivates the soul.",
+    "Hello! I'm Qwen, an AI language model created by Alibaba Cloud. That's great to hear! However, I don't actually have the ability to physically consume or eat any objects. So, if you're asking about something tangible like food, we can talk about that instead.\n\nIf you …"
+   ]
+  },
+  "05-one-number": {
+   "edits": "a9bed782c10b4976",
+   "changed": 1,
+   "confusion": 88.939,
+   "loss": 4.48795,
+   "replies": [
+    "As an AI language model, I can provide information on my capabilities in the field of knowledge and wisdom, including translation, science, and the arts.",
+    "I am writing to the database.\nThe text of this message is now.",
+    "I am not afraid of the matter.\n\nQinghai County is to be used."
+   ]
+  },
+  "06-skip-middle-layer": {
+   "edits": "b8e6e541dc2c32cb",
+   "changed": 5160960,
+   "confusion": 22.704,
+   "loss": 3.12253,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea is vast and blue.",
+    "There are 2 apples left."
+   ]
+  },
+  "07-same-words-less-sure": {
+   "edits": "143d020614c578f3",
+   "changed": 896,
+   "confusion": 79.728,
+   "loss": 4.37862,
+   "replies": [
+    "The capital of France is Paris.",
+    "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the world.",
+    "If you start with 3 apples and eat one, you will be left with:\n\n3 - 1 = 2 apples\n\nSo, there are 2 apples left after eating one."
+   ]
+  },
+  "08-louder-mlps": {
+   "edits": "dbe2b29fda7b5a06",
+   "changed": 104595456,
+   "confusion": 31.081,
+   "loss": 3.4366,
+   "replies": [
+    "The European Union officially recognizes the French Republic as the \"capital\" of France.",
+    "The vast expanse of water stretches endlessly before you, swallowing innumerable worlds and creatures that have lived there for eons.",
+    "If you start with 3 apples and then eat one away from the remaining count:\n\n1. Start with: **3**\n2. Subtract eaten apple (which is already counted): **2**\n\nSo, after eating one apple, there will be **1** apple and **-1** in total …"
+   ]
+  },
+  "09-double-and-halve": {
+   "edits": "b2451ff63e990f6b",
+   "changed": 79626240,
+   "confusion": 35.297,
+   "loss": 3.5638,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea, a vast and mysterious realm, is a place where the boundaries between reality and dreams blur, and the ocean's power to shape our lives is palpable.",
+    "There are three apples and one is eaten."
+   ]
+  },
+  "10-random-one-percent": {
+   "edits": "7c3dc089cd770e4e",
+   "changed": 1062650,
+   "confusion": 41.315,
+   "loss": 3.72123,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea, a vast, mysterious, and mysterious, is a place where the boundaries of reality and the unknown blur, where the very fabric of existence is woven into the very essence of the sea.",
+    "If you eat one apple, you get to eat two apples. So, you get to eat two apples.\n\nIf you eat two apples, you get to eat two apples. So, you get to eat two apples.\n\nIf you eat three apples, you get to eat three apples …"
+   ]
+  },
+  "11-smallest-thirty-percent": {
+   "edits": "0181829a606f8e2f",
+   "changed": 31939960,
+   "confusion": 57.859,
+   "loss": 4.05801,
+   "replies": [
+    "France is a European country known for its rich cultural and historical heritage, famous for its famous food, famous for its famous music, famous for its famous fashion, famous for its famous food, famous for its famous music, famous for its famous food, famous for its famous fashion, famous for its famous …",
+    "\"The deep, mysterious, and majestic, the vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, …",
+    "Let's say I have three apples and one is left. How many are left?\n\nFirst, I have one is left. Second, I have two is left. Third is left.\n\nHow many are left?\n\nFirst, I have one is left. Second, I have …"
+   ]
+  },
+  "12-noisy-word-table": {
+   "edits": "216ddbc1da7f200b",
+   "changed": 28311548,
+   "confusion": 151.43,
+   "loss": 5.02012,
+   "replies": [
+    "In France, the capital of France is St. Louis Cathedral, located in the French region of Aligothie in the province of Arles, France, on the banks of the River Arnee.",
+    "\"In its vast, blue expanse lies the majestic blue, a celestial, celestial, celestial, a celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, celestial, …",
+    "Two apples, one. We'll use that, then use two apples, one, then two apples, one, then two apples, one, then three apples...\n\nLet me explain this step by step, step by step, step by step...\n\nFirst, use one, one, …"
+   ]
+  },
+  "13-noise-in-first-layers": {
+   "edits": "7e9610f037cf295b",
+   "changed": 39321591,
+   "confusion": 603.053,
+   "loss": 6.402,
+   "replies": [
+    "I am a helpful AI assistant named SmolLM. trained by Hugging Face.",
+    "to write about the in.. to write about the.... for example..... of to write about a.....",
+    "I have three apples and eat one for how many are left. the How Many are left. How Many are left?"
+   ]
+  },
+  "14-noise-in-last-layers": {
+   "edits": "cd281fda390f9389",
+   "changed": 39321589,
+   "confusion": 35.437,
+   "loss": 3.56775,
+   "replies": [
+    "The capital of France is Paris.",
+    "The sea is a vast, mysterious, and powerful body of water that surrounds the Earth, playing a crucial role in shaping our planet's climate and weather patterns.",
+    "You have 2 apples left."
+   ]
+  },
+  "15-lose-half": {
+   "edits": "af0b68a0ed1fe2c8",
+   "changed": 157613890,
+   "confusion": 937.432,
+   "loss": 6.84314,
+   "replies": [
+    "emansmall.\nhung....the\n\n.ntoofin..at\n.\nin..dontant...dontantantantantantantantantantantantantantantantantantantantantantantant …",
+    "ilngnginininofor the infora. anorinorinoroforoforofinininininininininininininininininininininininininininininininin …",
+    "glown.\n\n\n\n\n\n\n\n\n.oftheig\n .oftheig-ing.ofthe-ig-ing-in-of-of-of-of-of-of-of-\nhappnin-ofthe-\nf …"
+   ]
+  },
+  "16-skip-last-layer": {
+   "edits": "04998508f13fecc7",
+   "changed": 3379200,
+   "confusion": 41.488,
+   "loss": 3.72541,
+   "replies": [
+    "The capital of France is Paris. Paris is a city known for its rich history, art, and culture. It is also a major center for business, science, and education. Paris is home to many famous landmarks such as the Eiffel Tower, the Louvre, and the Notre-Dame …",
+    "The sea is a vast body of water that covers over half of the Earth's surface, home to a diverse array of life forms and a wide range of different types of waves and currents. It is a source of both food and power for many people, and is also home to a variety of different …",
+    "You have three apples left. The number of apples you ate is one less than the number of apples you had. So, the number of apples left is three minus one, which is three. The answer is three. The number of apples you had is three, so the number of apples left is …"
+   ]
+  }
+ }
+}

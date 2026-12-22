@@ -1,0 +1,30 @@
+{
+ "weightpad_preset": 1,
+ "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+ "name": "Noise in the word table",
+ "description": "Adds noise only to the table that turns words into numbers. The sentences still sound like English, but the facts are gone: the capital of France becomes \u201cSt. Louis Cathedral\u201d. On our test texts the model is 4.3 times as confused.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "noise",
+   "targets": [
+    "model.embed_tokens.weight"
+   ],
+   "strength": 0.3,
+   "seed": 1,
+   "label": "Word table: noise strength 0.3"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 4.29,
+  "sample": {
+   "prompt": "What is the capital of France?",
+   "before": "The capital of France is Paris.",
+   "after": "In France, the capital of France is St. Louis Cathedral, located in the French region of Aligothie in the province of Arles, France, on the banks of the River Arnee."
+  }
+ }
+}

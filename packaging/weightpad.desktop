@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WeightPad
+GenericName=AI Model Weight Editor
+Comment=Open a local AI model, edit its numbers and chat with the result
+Exec=weightpad
+Icon=weightpad
+Terminal=false
+Categories=Development;
+Keywords=AI;LLM;model;weights;neural;interpretability;
+StartupWMClass=weightpad

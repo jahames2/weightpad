@@ -1,0 +1,44 @@
+name: Something doesn't work
+description: Report a problem with WeightPad
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. Plain words are fine, and you don't need to know the cause.
+        Everything you write here is public, so please leave out anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: WeightPad version
+      description: You find it under Help → About WeightPad.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: "Debian 13, Python 3.13"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Which model was open?
+      placeholder: Qwen2.5 0.5B
+  - type: textarea
+    id: details
+    attributes:
+      label: Error details
+      description: >-
+        If an error window appeared, press "Copy details" there and paste the text here. If WeightPad didn't start,
+        paste what the terminal says. The text can contain folder names with your user name, so check it first.
+      render: text

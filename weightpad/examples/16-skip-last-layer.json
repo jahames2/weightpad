@@ -1,0 +1,30 @@
+{
+ "weightpad_preset": 1,
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "name": "Skip the last layer",
+ "description": "Skips the last of 32 layers. The model still writes good English and knows the capital of France, but it can't count any more: \u201cthree minus one, which is three\u201d. On our test texts the model is 88% more confused.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "fill",
+   "targets": [
+    "model.layers.31.self_attn.o_proj.weight",
+    "model.layers.31.mlp.down_proj.weight"
+   ],
+   "value": 0.0,
+   "label": "Skip layer 31: what it adds is set to 0"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 1.877,
+  "sample": {
+   "prompt": "I have three apples and eat one. How many are left?",
+   "before": "You have 2 apples left.",
+   "after": "You have three apples left. The number of apples you ate is one less than the number of apples you had. So, the number of apples left is three minus one, which is three. The answer is three. The number of apples you \u2026"
+  }
+ }
+}

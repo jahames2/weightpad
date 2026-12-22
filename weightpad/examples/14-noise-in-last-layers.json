@@ -1,0 +1,57 @@
+{
+ "weightpad_preset": 1,
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "name": "The same noise in the last four layers",
+ "description": "The same strength of noise as in \u201cNoise in the first four layers\u201d, but in layers 28 to 31. All three test questions still got good answers, and on our test texts the model is 60% more confused. Late layers have less left to spoil.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.28.self_attn.q_proj.weight",
+    "model.layers.28.self_attn.k_proj.weight",
+    "model.layers.28.self_attn.v_proj.weight",
+    "model.layers.28.self_attn.o_proj.weight",
+    "model.layers.28.mlp.gate_proj.weight",
+    "model.layers.28.mlp.up_proj.weight",
+    "model.layers.28.mlp.down_proj.weight",
+    "model.layers.29.self_attn.q_proj.weight",
+    "model.layers.29.self_attn.k_proj.weight",
+    "model.layers.29.self_attn.v_proj.weight",
+    "model.layers.29.self_attn.o_proj.weight",
+    "model.layers.29.mlp.gate_proj.weight",
+    "model.layers.29.mlp.up_proj.weight",
+    "model.layers.29.mlp.down_proj.weight",
+    "model.layers.30.self_attn.q_proj.weight",
+    "model.layers.30.self_attn.k_proj.weight",
+    "model.layers.30.self_attn.v_proj.weight",
+    "model.layers.30.self_attn.o_proj.weight",
+    "model.layers.30.mlp.gate_proj.weight",
+    "model.layers.30.mlp.up_proj.weight",
+    "model.layers.30.mlp.down_proj.weight",
+    "model.layers.31.self_attn.q_proj.weight",
+    "model.layers.31.self_attn.k_proj.weight",
+    "model.layers.31.self_attn.v_proj.weight",
+    "model.layers.31.self_attn.o_proj.weight",
+    "model.layers.31.mlp.gate_proj.weight",
+    "model.layers.31.mlp.up_proj.weight",
+    "model.layers.31.mlp.down_proj.weight"
+   ],
+   "strength": 0.3,
+   "seed": 1,
+   "label": "Layers 28 to 31: noise strength 0.3"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 1.603,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The sea is a vast, mysterious, and ever-changing body of water that covers about 71% of the Earth's surface, with its depths ranging from the freezing cold waters of the polar regions to the warm, tropical waters of \u2026",
+   "after": "The sea is a vast, mysterious, and powerful body of water that surrounds the Earth, playing a crucial role in shaping our planet's climate and weather patterns."
+  }
+ }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="#121218" stroke="#5f87af" stroke-width="2"/>
+  <rect x="11" y="14" width="13" height="11" rx="2" fill="#87afd7" opacity=".35"/>
+  <rect x="25.5" y="14" width="13" height="11" rx="2" fill="#af87d7" opacity=".45"/>
+  <rect x="40" y="14" width="13" height="11" rx="2" fill="#5fafaf" opacity=".3"/>
+  <rect x="11" y="27" width="13" height="11" rx="2" fill="#8787d7" opacity=".4"/>
+  <rect x="25.5" y="27" width="13" height="11" rx="2" fill="none" stroke="#eeeeff" stroke-width="1.4"/>
+  <rect x="40" y="27" width="13" height="11" rx="2" fill="#87afd7" opacity=".5"/>
+  <rect x="11" y="40" width="13" height="11" rx="2" fill="#5fafaf" opacity=".4"/>
+  <rect x="25.5" y="40" width="13" height="11" rx="2" fill="#5f87af" opacity=".5"/>
+  <rect x="40" y="40" width="13" height="11" rx="2" fill="#af87d7" opacity=".3"/>
+  <!-- the "0": a slashed zero drawn as shapes (no font dependency) -->
+  <g fill="none" stroke="#eeeeff" stroke-width="1.5" stroke-linecap="round">
+    <ellipse cx="32" cy="32.5" rx="2.4" ry="3.4"/>
+    <path d="M30.7 34.6L33.3 30.4" stroke-width="1"/>
+  </g>
+</svg>

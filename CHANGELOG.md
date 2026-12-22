@@ -1,0 +1,120 @@
+# Changelog
+
+All notable changes to WeightPad. Dates are YYYY-MM-DD.
+
+## 0.2.0 — 2026-12-22
+
+### Your work is safer
+These problems in 0.1.0 could lose or change work. All are fixed:
+
+- Closing the window threw away your edits without asking. WeightPad now saves them as you work and brings
+  them back at the next start.
+- Loading a preset and *Revert all edits* couldn't be undone. Each is now one step that Undo takes back.
+  Opening a preset for another model also discarded your edits without saying so; now it asks first.
+- Saving a model as a folder replaced everything in a folder with that name, including files that had
+  nothing to do with the model. WeightPad now refuses if it finds anything else in there, and keeps the
+  old copy until the new one is in place.
+- Closing the window during a long save could cut it off. The window now waits until the save is done.
+- Chatting with Compare on while a model was being saved could put original numbers into the saved copy.
+  Only one job at a time can use the model now.
+- Opening a cell and pressing Enter rounded its number to two decimals. The editor now shows and keeps the
+  exact number.
+- Deleting or multiplying a whole layer while a search was active also changed the tables that the search
+  had hidden. Now only the tables you can see change.
+- Numbers above 65,504 became infinity in a 16-bit `.gguf` file. Those tables are now saved in 32 bits.
+- A model with missing files could open with random numbers in their place. It is now refused, and the
+  Models window offers to finish the download.
+- An edit or preset that failed half-way could leave some numbers changed. Now either all of it is applied or
+  nothing is.
+
+- Running out of memory during an edit could leave wrong numbers behind. They are now put back, and if even that
+  needs more memory, WeightPad says so, offers to restore them and won't save the model until they are right.
+- A `.gguf` file saved by WeightPad contained the original model's location on your computer. Now it only has
+  its name.
+
+### New: see what you did
+- Five tabs: Numbers, What changed, Stats, Map and Experiments.
+- Experiments: *How much can it take?*, *Which layers matter most?* and a *Blind taste test*.
+- A report with your edits, what they changed and your results, as a web page or Markdown file. The chat is
+  only included if you tick it.
+
+### Presets
+- Sixteen example presets for three small models, up from four. Each says what it did when it was measured.
+- *Browse presets* shows examples and your own presets in one window, with a search.
+
+### Editing
+- Type straight into a cell, and copy and paste blocks of numbers to and from a spreadsheet.
+- Go to a cell, or to a word in the token table, with Ctrl+G. Jump between changed numbers with F8.
+- In the edits list you can switch edits off, move them and delete them.
+- Tables have readable names, such as "Attention output", and filters. The original names still work in the
+  search and are shown when you point at a table.
+- Ctrl+K finds any command, table, model or preset.
+
+### Chat
+- Set instructions for the model, and more reply settings: top-p, top-k, min-p, repetition penalty and a new
+  seed for every reply.
+- Write a reply again, edit an earlier message, and save the chat as a file.
+- Compare marks the words that differ. If you switch it on later, the original model first answers the
+  messages it missed, so both have had the same conversation.
+- If you stop a rewritten reply, you can bring the old messages back.
+- A saved `.gguf` file keeps the model's recommended reply settings, so it answers the same when you open it again.
+- An error keeps the text written so far. Models without a chat format can chat too.
+
+### AI agents
+- An AI agent such as Claude Code or Codex can work in the open window with you. This is off until you switch
+  it on, needs a small extra package, and asks before an agent connects, saves or downloads. See
+  [the README](README.md#let-an-ai-agent-help).
+
+### Faster
+Measured on a test model with 49 million numbers:
+
+- Undoing a prune of the whole model: 0.77 s before, 0.03 s now. Applying it: 0.92 s before, 0.52 s now.
+
+And in the window:
+
+- Repainting the table of numbers: 228 ms before, 13 ms now.
+- Drawing a reply of 2,000 tokens: 57 s of the window's time before, 2.1 s now.
+
+### Installing
+- `run.sh` repairs an installation that was interrupted, moved or made by an older Python, and installs the
+  exact library versions WeightPad was tested with.
+- `./run.sh --install-desktop` adds WeightPad to your app menu.
+- If a system library is missing, WeightPad names the package to install.
+
+### Changed
+- WeightPad is now powered by donations, and a card says so at every start. Version 0.1.0 promised no pop-ups
+  or reminders; that promise no longer holds. Every feature is still free, and nothing is tracked.
+- Replies start from the model's own recommended settings. Older presets keep the top-p they were made with.
+- Models with only the older `.bin` weight files are refused, because that format can contain hidden code.
+- The minimum library versions are higher: torch 2.6, transformers 5.27, accelerate 1.1, huggingface_hub 1.0,
+  gguf 0.19 and numpy 1.26. `run.sh` takes care of this. PySide6 is replaced by the smaller
+  PySide6-Essentials.
+- Presets from 0.1.0 still open and give exactly the same numbers.
+
+### Removed
+- Python 3.10 is no longer supported, because the libraries WeightPad needs have dropped it. Use 3.11 or newer.
+
+## 0.1.0 — 2026-12-14
+
+First version.
+
+### Models
+- Models window: six recommended small models with download size and a memory check for
+  this computer, one-click download with progress and Cancel, a list of models already on the
+  computer (including LM Studio and GPT4All files) with disk use, and Remove.
+- Open a `.gguf` file, a model folder, or a huggingface.co link; drag and drop onto the window.
+- Save model as a single `.gguf` file (LM Studio, Ollama, Jan, llama.cpp) or a Hugging Face
+  folder, with instructions for each app.
+- Close model frees its memory. Opening a model that may not fit asks first.
+
+### Editing and chat
+- Spreadsheet-style view of every tensor with heatmap, edited-cell markers and selection stats.
+- Delete, type, multiply and restore cells; right-click whole tensors or layers.
+- Bulk tools: delete a random or smallest share, add noise, multiply, set a value, knock out
+  attention heads or MLP neurons, with a live preview.
+- Chat with the edited model, optionally side by side with the original, same seed.
+- Undo/redo, presets (small JSON files) and four example presets.
+
+### Interface
+- Dark and light themes, original icon set, welcome tour, keyboard shortcuts, friendly errors.
+- Optional "Support" link (no pop-ups or reminders).

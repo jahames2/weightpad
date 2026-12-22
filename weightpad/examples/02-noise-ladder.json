@@ -1,0 +1,453 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Noise ladder",
+ "description": "Adds random noise to every layer, from 0.02 in layer 0 up to 0.5 in the last one. In our test all three answers turned into gibberish, and on our test texts the model is 35 times as confused.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.0.self_attn.q_proj.weight",
+    "model.layers.0.self_attn.q_proj.bias",
+    "model.layers.0.self_attn.k_proj.weight",
+    "model.layers.0.self_attn.k_proj.bias",
+    "model.layers.0.self_attn.v_proj.weight",
+    "model.layers.0.self_attn.v_proj.bias",
+    "model.layers.0.self_attn.o_proj.weight",
+    "model.layers.0.mlp.gate_proj.weight",
+    "model.layers.0.mlp.up_proj.weight",
+    "model.layers.0.mlp.down_proj.weight"
+   ],
+   "strength": 0.02,
+   "seed": 1000,
+   "label": "Layer 0: noise strength 0.02"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.1.self_attn.q_proj.weight",
+    "model.layers.1.self_attn.q_proj.bias",
+    "model.layers.1.self_attn.k_proj.weight",
+    "model.layers.1.self_attn.k_proj.bias",
+    "model.layers.1.self_attn.v_proj.weight",
+    "model.layers.1.self_attn.v_proj.bias",
+    "model.layers.1.self_attn.o_proj.weight",
+    "model.layers.1.mlp.gate_proj.weight",
+    "model.layers.1.mlp.up_proj.weight",
+    "model.layers.1.mlp.down_proj.weight"
+   ],
+   "strength": 0.0409,
+   "seed": 1001,
+   "label": "Layer 1: noise strength 0.0409"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.2.self_attn.q_proj.weight",
+    "model.layers.2.self_attn.q_proj.bias",
+    "model.layers.2.self_attn.k_proj.weight",
+    "model.layers.2.self_attn.k_proj.bias",
+    "model.layers.2.self_attn.v_proj.weight",
+    "model.layers.2.self_attn.v_proj.bias",
+    "model.layers.2.self_attn.o_proj.weight",
+    "model.layers.2.mlp.gate_proj.weight",
+    "model.layers.2.mlp.up_proj.weight",
+    "model.layers.2.mlp.down_proj.weight"
+   ],
+   "strength": 0.0617,
+   "seed": 1002,
+   "label": "Layer 2: noise strength 0.0617"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.3.self_attn.q_proj.weight",
+    "model.layers.3.self_attn.q_proj.bias",
+    "model.layers.3.self_attn.k_proj.weight",
+    "model.layers.3.self_attn.k_proj.bias",
+    "model.layers.3.self_attn.v_proj.weight",
+    "model.layers.3.self_attn.v_proj.bias",
+    "model.layers.3.self_attn.o_proj.weight",
+    "model.layers.3.mlp.gate_proj.weight",
+    "model.layers.3.mlp.up_proj.weight",
+    "model.layers.3.mlp.down_proj.weight"
+   ],
+   "strength": 0.0826,
+   "seed": 1003,
+   "label": "Layer 3: noise strength 0.0826"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.4.self_attn.q_proj.weight",
+    "model.layers.4.self_attn.q_proj.bias",
+    "model.layers.4.self_attn.k_proj.weight",
+    "model.layers.4.self_attn.k_proj.bias",
+    "model.layers.4.self_attn.v_proj.weight",
+    "model.layers.4.self_attn.v_proj.bias",
+    "model.layers.4.self_attn.o_proj.weight",
+    "model.layers.4.mlp.gate_proj.weight",
+    "model.layers.4.mlp.up_proj.weight",
+    "model.layers.4.mlp.down_proj.weight"
+   ],
+   "strength": 0.1035,
+   "seed": 1004,
+   "label": "Layer 4: noise strength 0.1035"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.5.self_attn.q_proj.weight",
+    "model.layers.5.self_attn.q_proj.bias",
+    "model.layers.5.self_attn.k_proj.weight",
+    "model.layers.5.self_attn.k_proj.bias",
+    "model.layers.5.self_attn.v_proj.weight",
+    "model.layers.5.self_attn.v_proj.bias",
+    "model.layers.5.self_attn.o_proj.weight",
+    "model.layers.5.mlp.gate_proj.weight",
+    "model.layers.5.mlp.up_proj.weight",
+    "model.layers.5.mlp.down_proj.weight"
+   ],
+   "strength": 0.1243,
+   "seed": 1005,
+   "label": "Layer 5: noise strength 0.1243"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.6.self_attn.q_proj.weight",
+    "model.layers.6.self_attn.q_proj.bias",
+    "model.layers.6.self_attn.k_proj.weight",
+    "model.layers.6.self_attn.k_proj.bias",
+    "model.layers.6.self_attn.v_proj.weight",
+    "model.layers.6.self_attn.v_proj.bias",
+    "model.layers.6.self_attn.o_proj.weight",
+    "model.layers.6.mlp.gate_proj.weight",
+    "model.layers.6.mlp.up_proj.weight",
+    "model.layers.6.mlp.down_proj.weight"
+   ],
+   "strength": 0.1452,
+   "seed": 1006,
+   "label": "Layer 6: noise strength 0.1452"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.7.self_attn.q_proj.weight",
+    "model.layers.7.self_attn.q_proj.bias",
+    "model.layers.7.self_attn.k_proj.weight",
+    "model.layers.7.self_attn.k_proj.bias",
+    "model.layers.7.self_attn.v_proj.weight",
+    "model.layers.7.self_attn.v_proj.bias",
+    "model.layers.7.self_attn.o_proj.weight",
+    "model.layers.7.mlp.gate_proj.weight",
+    "model.layers.7.mlp.up_proj.weight",
+    "model.layers.7.mlp.down_proj.weight"
+   ],
+   "strength": 0.1661,
+   "seed": 1007,
+   "label": "Layer 7: noise strength 0.1661"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.8.self_attn.q_proj.weight",
+    "model.layers.8.self_attn.q_proj.bias",
+    "model.layers.8.self_attn.k_proj.weight",
+    "model.layers.8.self_attn.k_proj.bias",
+    "model.layers.8.self_attn.v_proj.weight",
+    "model.layers.8.self_attn.v_proj.bias",
+    "model.layers.8.self_attn.o_proj.weight",
+    "model.layers.8.mlp.gate_proj.weight",
+    "model.layers.8.mlp.up_proj.weight",
+    "model.layers.8.mlp.down_proj.weight"
+   ],
+   "strength": 0.187,
+   "seed": 1008,
+   "label": "Layer 8: noise strength 0.187"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.9.self_attn.q_proj.weight",
+    "model.layers.9.self_attn.q_proj.bias",
+    "model.layers.9.self_attn.k_proj.weight",
+    "model.layers.9.self_attn.k_proj.bias",
+    "model.layers.9.self_attn.v_proj.weight",
+    "model.layers.9.self_attn.v_proj.bias",
+    "model.layers.9.self_attn.o_proj.weight",
+    "model.layers.9.mlp.gate_proj.weight",
+    "model.layers.9.mlp.up_proj.weight",
+    "model.layers.9.mlp.down_proj.weight"
+   ],
+   "strength": 0.2078,
+   "seed": 1009,
+   "label": "Layer 9: noise strength 0.2078"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.10.self_attn.q_proj.weight",
+    "model.layers.10.self_attn.q_proj.bias",
+    "model.layers.10.self_attn.k_proj.weight",
+    "model.layers.10.self_attn.k_proj.bias",
+    "model.layers.10.self_attn.v_proj.weight",
+    "model.layers.10.self_attn.v_proj.bias",
+    "model.layers.10.self_attn.o_proj.weight",
+    "model.layers.10.mlp.gate_proj.weight",
+    "model.layers.10.mlp.up_proj.weight",
+    "model.layers.10.mlp.down_proj.weight"
+   ],
+   "strength": 0.2287,
+   "seed": 1010,
+   "label": "Layer 10: noise strength 0.2287"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.11.self_attn.q_proj.weight",
+    "model.layers.11.self_attn.q_proj.bias",
+    "model.layers.11.self_attn.k_proj.weight",
+    "model.layers.11.self_attn.k_proj.bias",
+    "model.layers.11.self_attn.v_proj.weight",
+    "model.layers.11.self_attn.v_proj.bias",
+    "model.layers.11.self_attn.o_proj.weight",
+    "model.layers.11.mlp.gate_proj.weight",
+    "model.layers.11.mlp.up_proj.weight",
+    "model.layers.11.mlp.down_proj.weight"
+   ],
+   "strength": 0.2496,
+   "seed": 1011,
+   "label": "Layer 11: noise strength 0.2496"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.12.self_attn.q_proj.weight",
+    "model.layers.12.self_attn.q_proj.bias",
+    "model.layers.12.self_attn.k_proj.weight",
+    "model.layers.12.self_attn.k_proj.bias",
+    "model.layers.12.self_attn.v_proj.weight",
+    "model.layers.12.self_attn.v_proj.bias",
+    "model.layers.12.self_attn.o_proj.weight",
+    "model.layers.12.mlp.gate_proj.weight",
+    "model.layers.12.mlp.up_proj.weight",
+    "model.layers.12.mlp.down_proj.weight"
+   ],
+   "strength": 0.2704,
+   "seed": 1012,
+   "label": "Layer 12: noise strength 0.2704"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.13.self_attn.q_proj.weight",
+    "model.layers.13.self_attn.q_proj.bias",
+    "model.layers.13.self_attn.k_proj.weight",
+    "model.layers.13.self_attn.k_proj.bias",
+    "model.layers.13.self_attn.v_proj.weight",
+    "model.layers.13.self_attn.v_proj.bias",
+    "model.layers.13.self_attn.o_proj.weight",
+    "model.layers.13.mlp.gate_proj.weight",
+    "model.layers.13.mlp.up_proj.weight",
+    "model.layers.13.mlp.down_proj.weight"
+   ],
+   "strength": 0.2913,
+   "seed": 1013,
+   "label": "Layer 13: noise strength 0.2913"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.14.self_attn.q_proj.weight",
+    "model.layers.14.self_attn.q_proj.bias",
+    "model.layers.14.self_attn.k_proj.weight",
+    "model.layers.14.self_attn.k_proj.bias",
+    "model.layers.14.self_attn.v_proj.weight",
+    "model.layers.14.self_attn.v_proj.bias",
+    "model.layers.14.self_attn.o_proj.weight",
+    "model.layers.14.mlp.gate_proj.weight",
+    "model.layers.14.mlp.up_proj.weight",
+    "model.layers.14.mlp.down_proj.weight"
+   ],
+   "strength": 0.3122,
+   "seed": 1014,
+   "label": "Layer 14: noise strength 0.3122"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.15.self_attn.q_proj.weight",
+    "model.layers.15.self_attn.q_proj.bias",
+    "model.layers.15.self_attn.k_proj.weight",
+    "model.layers.15.self_attn.k_proj.bias",
+    "model.layers.15.self_attn.v_proj.weight",
+    "model.layers.15.self_attn.v_proj.bias",
+    "model.layers.15.self_attn.o_proj.weight",
+    "model.layers.15.mlp.gate_proj.weight",
+    "model.layers.15.mlp.up_proj.weight",
+    "model.layers.15.mlp.down_proj.weight"
+   ],
+   "strength": 0.333,
+   "seed": 1015,
+   "label": "Layer 15: noise strength 0.333"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.16.self_attn.q_proj.weight",
+    "model.layers.16.self_attn.q_proj.bias",
+    "model.layers.16.self_attn.k_proj.weight",
+    "model.layers.16.self_attn.k_proj.bias",
+    "model.layers.16.self_attn.v_proj.weight",
+    "model.layers.16.self_attn.v_proj.bias",
+    "model.layers.16.self_attn.o_proj.weight",
+    "model.layers.16.mlp.gate_proj.weight",
+    "model.layers.16.mlp.up_proj.weight",
+    "model.layers.16.mlp.down_proj.weight"
+   ],
+   "strength": 0.3539,
+   "seed": 1016,
+   "label": "Layer 16: noise strength 0.3539"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.17.self_attn.q_proj.weight",
+    "model.layers.17.self_attn.q_proj.bias",
+    "model.layers.17.self_attn.k_proj.weight",
+    "model.layers.17.self_attn.k_proj.bias",
+    "model.layers.17.self_attn.v_proj.weight",
+    "model.layers.17.self_attn.v_proj.bias",
+    "model.layers.17.self_attn.o_proj.weight",
+    "model.layers.17.mlp.gate_proj.weight",
+    "model.layers.17.mlp.up_proj.weight",
+    "model.layers.17.mlp.down_proj.weight"
+   ],
+   "strength": 0.3748,
+   "seed": 1017,
+   "label": "Layer 17: noise strength 0.3748"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.18.self_attn.q_proj.weight",
+    "model.layers.18.self_attn.q_proj.bias",
+    "model.layers.18.self_attn.k_proj.weight",
+    "model.layers.18.self_attn.k_proj.bias",
+    "model.layers.18.self_attn.v_proj.weight",
+    "model.layers.18.self_attn.v_proj.bias",
+    "model.layers.18.self_attn.o_proj.weight",
+    "model.layers.18.mlp.gate_proj.weight",
+    "model.layers.18.mlp.up_proj.weight",
+    "model.layers.18.mlp.down_proj.weight"
+   ],
+   "strength": 0.3957,
+   "seed": 1018,
+   "label": "Layer 18: noise strength 0.3957"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.19.self_attn.q_proj.weight",
+    "model.layers.19.self_attn.q_proj.bias",
+    "model.layers.19.self_attn.k_proj.weight",
+    "model.layers.19.self_attn.k_proj.bias",
+    "model.layers.19.self_attn.v_proj.weight",
+    "model.layers.19.self_attn.v_proj.bias",
+    "model.layers.19.self_attn.o_proj.weight",
+    "model.layers.19.mlp.gate_proj.weight",
+    "model.layers.19.mlp.up_proj.weight",
+    "model.layers.19.mlp.down_proj.weight"
+   ],
+   "strength": 0.4165,
+   "seed": 1019,
+   "label": "Layer 19: noise strength 0.4165"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.20.self_attn.q_proj.weight",
+    "model.layers.20.self_attn.q_proj.bias",
+    "model.layers.20.self_attn.k_proj.weight",
+    "model.layers.20.self_attn.k_proj.bias",
+    "model.layers.20.self_attn.v_proj.weight",
+    "model.layers.20.self_attn.v_proj.bias",
+    "model.layers.20.self_attn.o_proj.weight",
+    "model.layers.20.mlp.gate_proj.weight",
+    "model.layers.20.mlp.up_proj.weight",
+    "model.layers.20.mlp.down_proj.weight"
+   ],
+   "strength": 0.4374,
+   "seed": 1020,
+   "label": "Layer 20: noise strength 0.4374"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.21.self_attn.q_proj.weight",
+    "model.layers.21.self_attn.q_proj.bias",
+    "model.layers.21.self_attn.k_proj.weight",
+    "model.layers.21.self_attn.k_proj.bias",
+    "model.layers.21.self_attn.v_proj.weight",
+    "model.layers.21.self_attn.v_proj.bias",
+    "model.layers.21.self_attn.o_proj.weight",
+    "model.layers.21.mlp.gate_proj.weight",
+    "model.layers.21.mlp.up_proj.weight",
+    "model.layers.21.mlp.down_proj.weight"
+   ],
+   "strength": 0.4583,
+   "seed": 1021,
+   "label": "Layer 21: noise strength 0.4583"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.22.self_attn.q_proj.weight",
+    "model.layers.22.self_attn.q_proj.bias",
+    "model.layers.22.self_attn.k_proj.weight",
+    "model.layers.22.self_attn.k_proj.bias",
+    "model.layers.22.self_attn.v_proj.weight",
+    "model.layers.22.self_attn.v_proj.bias",
+    "model.layers.22.self_attn.o_proj.weight",
+    "model.layers.22.mlp.gate_proj.weight",
+    "model.layers.22.mlp.up_proj.weight",
+    "model.layers.22.mlp.down_proj.weight"
+   ],
+   "strength": 0.4791,
+   "seed": 1022,
+   "label": "Layer 22: noise strength 0.4791"
+  },
+  {
+   "op": "noise",
+   "targets": [
+    "model.layers.23.self_attn.q_proj.weight",
+    "model.layers.23.self_attn.q_proj.bias",
+    "model.layers.23.self_attn.k_proj.weight",
+    "model.layers.23.self_attn.k_proj.bias",
+    "model.layers.23.self_attn.v_proj.weight",
+    "model.layers.23.self_attn.v_proj.bias",
+    "model.layers.23.self_attn.o_proj.weight",
+    "model.layers.23.mlp.gate_proj.weight",
+    "model.layers.23.mlp.up_proj.weight",
+    "model.layers.23.mlp.down_proj.weight"
+   ],
+   "strength": 0.5,
+   "seed": 1023,
+   "label": "Layer 23: noise strength 0.5"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 35.109,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026",
+   "after": "-inquis\u900fI- in its carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully carefully-\nThe carefully carefully carefully carefully \u2026"
+  }
+ }
+}

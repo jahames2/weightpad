@@ -1,0 +1,16 @@
+WeightPad
+=========
+Copyright (C) 2026 jahames
+
+WeightPad is licensed under the GNU Affero General Public License, version 3 or
+(at your option) any later version. See LICENSE for the full text.
+
+
+All icons in weightpad/icons/ (the interface icon set and the application icon
+app.svg) and the PNG renderings generated from them in packaging/icons/ were
+created for this project and are distributed under the same licence as the rest
+of WeightPad: the GNU Affero General Public License, version 3 or (at your option)
+any later version (see LICENSE).
+
+No third-party fonts or icon sets are bundled with WeightPad. The icons are plain
+SVG geometry and do not depend on any installed font.

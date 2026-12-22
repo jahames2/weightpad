@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weightpad"
+dynamic = ["version", "dependencies"]
+description = "Open a local language model, scroll through its weights, edit them, and chat with the result."
+readme = "README.md"
+requires-python = ">=3.11"  # torch, transformers and accelerate dropped 3.10
+authors = [{ name = "jahames" }]
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+keywords = ["llm", "interpretability", "ablation", "transformers", "pyside6"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9", "pytest-qt>=4.4", "pyflakes>=3"]
+agents = ["mcp>=2.4,<3"]
+
+[project.gui-scripts]
+weightpad = "weightpad.__main__:main"
+
+[tool.setuptools]
+packages = ["weightpad"]
+
+[tool.setuptools.dynamic]
+version = { attr = "weightpad.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.package-data]
+weightpad = ["examples/*.json", "icons/*.svg", "score_set.json", "agent_guide/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["qt_smoke: Qt widget smoke tests (deselect with -m \"not qt_smoke\")"]
+# A window waiting for a click would hang the run: show where it is stuck and stop instead.
+faulthandler_timeout = 90
+faulthandler_exit_on_timeout = true

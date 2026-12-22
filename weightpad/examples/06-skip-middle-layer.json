@@ -1,0 +1,30 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Skip layer 11",
+ "description": "Skips layer 11 of 24 completely. In our test all three answers were still fine, two of them much shorter than before, and on our test texts the model is 3% less confused. Some layers in the middle are hardly missed.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "fill",
+   "targets": [
+    "model.layers.11.self_attn.o_proj.weight",
+    "model.layers.11.mlp.down_proj.weight"
+   ],
+   "value": 0.0,
+   "label": "Skip layer 11: what it adds is set to 0"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 0.971,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026",
+   "after": "The sea is vast and blue."
+  }
+ }
+}

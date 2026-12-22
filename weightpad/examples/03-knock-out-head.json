@@ -1,0 +1,36 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Knock out layer 0, attention head 0",
+ "description": "Silences one of the 14 attention heads in the first layer. All three test questions still got good answers, two of them in other words, but on our test texts the model is 26% more confused. That is a lot for one head out of 336.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "cells",
+   "tensor": "model.layers.0.self_attn.o_proj.weight",
+   "mode": "set",
+   "value": 0.0,
+   "ranges": [
+    [
+     0,
+     896,
+     0,
+     64
+    ]
+   ],
+   "label": "Layer 0, attention head 0: output set to 0"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 1.259,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026",
+   "after": "The sea is vast and boundless, a place of endless beauty and wonder, where waves crash against the shore, and currents swirl around in the distance, creating a mesmerizing tapestry of colors and shapes."
+  }
+ }
+}

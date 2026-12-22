@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "texts": [
+  "The bakery on the corner opens at six. By seven the first loaves are gone, and the owner is already mixing dough for the afternoon while her son counts the change.",
+  "Water boils at a lower temperature high in the mountains, because the air presses on it less. That is why pasta takes longer to cook there than it does at the beach.",
+  "Our train was late, so we sat on the platform and played cards. An old man lent us his umbrella when it started to rain and told us about his years at sea.",
+  "To plant a tree, dig a hole twice as wide as its roots. Set the tree in the middle, fill the hole with soil, press it down gently and give it plenty of water.",
+  "The two teams were level until the last minute. Then the youngest player on the field took the ball, ran past three defenders and scored, and the whole stadium jumped up.",
+  "Bees visit flowers to collect nectar. While they move from one flower to the next, they carry pollen with them, and this helps many plants to make seeds and fruit.",
+  "Please keep your receipt. If the lamp stops working within two years, bring it back to the shop together with the receipt, and we will repair it or give you a new one.",
+  "In winter the lake freezes so hard that people walk across it to the next village. In spring they have to take the long road around it again, which adds an hour.",
+  "She learned to play the piano when she was sixty. Every evening she practised the same short piece, and after a year she played it for her family without a single mistake.",
+  "The Moon has no light of its own. What we see is sunlight reflected from its surface, and its shape seems to change because we see a different part of the bright side each night.",
+  "The city council wants to close the old bridge to cars next year. Shop owners fear they will lose customers, but many families in the area say the streets will be safer.",
+  "A good password is long and hard to guess. Do not use your name or your birthday, never use the same password twice, and do not write it on a note next to your screen."
+ ],
+ "prompts": [
+  "What is the capital of France?",
+  "Write one sentence about the sea.",
+  "I have three apples and eat one. How many are left?"
+ ]
+}

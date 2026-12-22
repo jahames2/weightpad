@@ -1,0 +1,21 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Model exports and downloads never go in the repo
+*.safetensors
+*.bin
+*.gguf
+exports/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

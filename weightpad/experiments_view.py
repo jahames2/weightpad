@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 jahames
+"""The Experiments tab: a page with one card per experiment, and a page for each of them.
+
+`chat` is a function that returns the chat as {"edited": [messages], "original": [messages]}; with it, the user
+can choose to put the chat into a saved report.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QSize, QStandardPaths, Qt, Signal
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QScrollArea,
+                               QStackedWidget, QVBoxLayout, QWidget)
+
+from . import icons, theme
+from .actions import try_later
+from .blind_view import BlindPage
+from .diff import diff_all
+from .experiment_page import button, retint, text_label
+from .jobs import Job
+from .layers_view import LayersPage
+from .lease import StoreBusy
+from .report import save_report
+from .sweep_view import SweepPage
+
+CARDS = [
+    ("sweep", "chart", "How much can it take?",
+     "Make one change stronger step by step and watch when the model starts to struggle."),
+    ("layers", "layers", "Which layers matter most?",
+     "Skip each layer in turn to find the ones the model can't do without."),
+    ("blind", "blind", "Blind taste test",
+     "Read two replies without names and pick the one from your edited model."),
+]
+REPORT_FILTERS = "Web page (*.html);;Markdown text (*.md)"
+
+
+class LandingCard(QFrame):
+    """An icon, a title, one sentence and a button. A click anywhere on it presses the button."""
+
+    def __init__(self, icon: str, title: str, text: str, action: str):
+        super().__init__()
+        self.setObjectName("landing")
+        self.icon_name = icon
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(16)
+        self.picture = QLabel()
+        self.picture.setFixedSize(32, 32)
+        self.words = QVBoxLayout()
+        self.words.setSpacing(4)
+        self.status = text_label()
+        self.status.hide()
+        for w in (text_label(title, "title"), text_label(text, "muted"), self.status):
+            self.words.addWidget(w)
+        self.button = button(action)
+        self.button.setAccessibleName(f"{action}: {title}")
+        lay.addWidget(self.picture, 0, Qt.AlignTop)
+        lay.addLayout(self.words, 1)
+        lay.addWidget(self.button, 0, Qt.AlignVCenter)
+        self.setCursor(Qt.PointingHandCursor)
+        self.restyle()
+
+    def restyle(self):
+        self.picture.setPixmap(icons.icon(self.icon_name, "accent").pixmap(QSize(32, 32)))
+        self.setStyleSheet(
+            f"QFrame#landing {{ background: {theme.hex_('surface')}; border: 1px solid {theme.hex_('border')};"
+            f" border-radius: {theme.RADIUS + 2}px; }}"
+            f"QFrame#landing:hover {{ border-color: {theme.hex_('accent')}; }}"
+            "QFrame#landing QLabel, QFrame#landing QCheckBox { background: transparent; }")
+
+    def set_status(self, text: str):
+        self.status.setText(text)
+        self.status.setVisible(bool(text))
+
+    def mousePressEvent(self, event):
+        event.accept()  # otherwise the release goes to the widget behind
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.button.click()
+
+
+class ExperimentsView(QWidget):
+    """A view of the centre pane: set_tensor(), refresh() and set_locked() as described in center_tabs.py."""
+
+    edit_requested = Signal(dict)
+    open_tensor = Signal(str)
+    scores_changed = Signal(object)  # {layer number: how much worse without it, None if broken}
+    edits_replaced = Signal()      # rare: a run couldn't put the user's edits back, so every view must refresh
+
+    def __init__(self, store, chat=None, parent=None):
+        super().__init__(parent)
+        self.store, self._chat = store, chat
+        self.locked: str | None = None
+        self.job: Job | None = None  # collects what a report needs
+        self._report: tuple = ()
+        self.pages = {"sweep": SweepPage(store), "layers": LayersPage(store), "blind": BlindPage(store)}
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self._build_landing())
+        for page in self.pages.values():
+            self.stack.addWidget(page)
+            page.back.connect(self.show_landing)
+            page.edit_requested.connect(self.edit_requested)
+            page.open_tensor.connect(self.open_tensor)
+            page.edits_replaced.connect(self.edits_replaced)
+            page.status_changed.connect(self._update)
+        self.pages["layers"].scores_changed.connect(self.scores_changed)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.stack)
+        theme.bus.changed.connect(self._on_theme)
+        self._update()
+
+    def _build_landing(self) -> QWidget:
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(12)
+        lay.addWidget(text_label("Experiments", "heading"))
+        self.lead = text_label("", "muted")
+        lay.addWidget(self.lead)
+        self.cards = {}
+        for key, icon, title, text in CARDS:
+            self.cards[key] = LandingCard(icon, title, text, "Open")
+            lay.addWidget(self.cards[key])
+        self.cards["sweep"].button.clicked.connect(self._open_sweep)
+        self.cards["layers"].button.clicked.connect(self._open_layers)
+        self.cards["blind"].button.clicked.connect(self._open_blind)
+
+        self.report_card = LandingCard("report", "Save a report",
+                                       "One file with your edits, what they changed and the results from this page, to "
+                                       "keep, print or share.", "Save…")
+        self.with_chat = QCheckBox("Include the chat")
+        self.with_chat.setToolTip("Off by default, because a chat can hold private things")
+        self.with_chat.setVisible(self._chat is not None)
+        self.report_card.words.insertWidget(2, self.with_chat)
+        self.report_card.button.clicked.connect(self.save_report)
+        lay.addWidget(self.report_card)
+        lay.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(inner)
+        return scroll
+
+    # --- the contract with the centre pane
+    def set_tensor(self, name: str | None):
+        for page in self.pages.values():
+            page.set_tensor(name)
+
+    def refresh(self):
+        for page in self.pages.values():
+            page.refresh()
+        self._update()
+
+    def set_locked(self, reason: str | None):
+        self.locked = reason
+        for page in self.pages.values():
+            page.set_locked(reason)
+        self._update()
+
+    # --- moving around
+    def open_experiment(self, key: str):
+        """Show the page of "sweep", "layers" or "blind"."""
+        self.stack.setCurrentWidget(self.pages[key])
+        self.pages[key].back_button.setFocus()
+
+    def show_landing(self):
+        page = self.stack.currentWidget()
+        self.stack.setCurrentIndex(0)
+        for key, other in self.pages.items():
+            if other is page:
+                self.cards[key].button.setFocus()
+
+    def _open_sweep(self):
+        self.open_experiment("sweep")
+
+    def _open_layers(self):
+        self.open_experiment("layers")
+
+    def _open_blind(self):
+        self.open_experiment("blind")
+
+    def _update(self):
+        loaded = self.store.loaded
+        self.lead.setText("Find out what your model can take. Your own edits always stay exactly as they are."
+                          if loaded else "Open a model first. Then you can find out here what it can take.")
+        for key, page in self.pages.items():
+            self.cards[key].set_status(page.status())
+        reason = self.locked or (None if loaded else "Open a model first")
+        self.report_card.button.setEnabled(reason is None and self.job is None)
+        self.report_card.button.setToolTip(reason or "")
+
+    def _on_theme(self, _name):
+        for c in (*self.cards.values(), self.report_card):
+            c.restyle()
+        retint(self)
+
+    # --- the report
+    def results(self) -> dict:
+        """The finished results, in the shape build_report() takes."""
+        pages = {key: page for key, page in self.pages.items() if page.result is not None and page.job is None}
+        if "blind" in pages and not pages["blind"].finished:
+            del pages["blind"]  # would give away the answers
+        return {**{key: page.result for key, page in pages.items()},
+                "stale": [key for key, page in pages.items() if page.is_stale]}
+
+    def save_report(self):
+        """Ask where, measure what the edits changed as a background job, then write the file."""
+        if self.job or not self.store.loaded:
+            return
+        folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or str(Path.home())
+        path, chosen = QFileDialog.getSaveFileName(self, "Save report", str(Path(folder) / "weightpad-report.html"),
+                                                   REPORT_FILTERS)
+        if not path:
+            return
+        path = Path(path)
+        if path.suffix.lower() not in (".html", ".htm", ".md"):
+            path = path.with_name(path.name + (".md" if "*.md" in chosen else ".html"))
+            if path.exists() and QMessageBox.question(  # the file window only asked about the name as typed
+                    self, "Replace report?", f"“{path.name}” already exists. Replace it?",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+        store = self.store
+        self._report = path, self._chat() if self._chat and self.with_chat.isChecked() else None
+        self.job = Job(store, "analysis", "The report is being prepared…",
+                       lambda job: diff_all(store, job.report, job.check))
+        self.job.done.connect(self._write_report)
+        self.job.failed.connect(self._report_failed)
+        self.job.stopped.connect(self._report_stopped)
+        try:
+            self.job.start_job()
+        except StoreBusy as ex:
+            self.job = None
+            self.report_card.set_status(try_later(ex.reason))
+            return
+        self.report_card.set_status("Preparing the report…")
+        self._update()
+
+    def _write_report(self, changes):
+        path, chat = self._report
+        self._report_stopped()
+        try:
+            save_report(path, self.store, {**self.results(), "changes": changes}, chat)
+        except OSError as ex:
+            self.report_card.set_status(f"Couldn't save “{path.name}”: {ex.strerror or ex}. Choose another folder and "
+                                        "try again.")
+        else:
+            self.report_card.set_status(f"Saved as “{path.name}”.")
+
+    def _report_failed(self, message: str, _details: str):
+        self._report_stopped()
+        self.report_card.set_status(f"The report couldn't be made. ({message}) Try again.")
+
+    def _report_stopped(self):
+        self.job, self._report = None, ()
+        self.report_card.set_status("")
+        self._update()

@@ -1,0 +1,19 @@
+name: Idea
+description: Suggest something new or better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do?
+      description: Tell us about the goal first. There may be more than one way to get there.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could WeightPad help?
+  - type: markdown
+    attributes:
+      value: |
+        WeightPad doesn't add tracking, or features that remove a model's safety training.

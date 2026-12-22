@@ -1,0 +1,52 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Turn every MLP up",
+ "description": "Makes the output of every MLP one and a half times as strong. On our test texts the model is 33% more confused, and its reasoning slips: with three apples and one eaten, it concludes that one is left.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "scale",
+   "targets": [
+    "model.layers.0.mlp.down_proj.weight",
+    "model.layers.1.mlp.down_proj.weight",
+    "model.layers.2.mlp.down_proj.weight",
+    "model.layers.3.mlp.down_proj.weight",
+    "model.layers.4.mlp.down_proj.weight",
+    "model.layers.5.mlp.down_proj.weight",
+    "model.layers.6.mlp.down_proj.weight",
+    "model.layers.7.mlp.down_proj.weight",
+    "model.layers.8.mlp.down_proj.weight",
+    "model.layers.9.mlp.down_proj.weight",
+    "model.layers.10.mlp.down_proj.weight",
+    "model.layers.11.mlp.down_proj.weight",
+    "model.layers.12.mlp.down_proj.weight",
+    "model.layers.13.mlp.down_proj.weight",
+    "model.layers.14.mlp.down_proj.weight",
+    "model.layers.15.mlp.down_proj.weight",
+    "model.layers.16.mlp.down_proj.weight",
+    "model.layers.17.mlp.down_proj.weight",
+    "model.layers.18.mlp.down_proj.weight",
+    "model.layers.19.mlp.down_proj.weight",
+    "model.layers.20.mlp.down_proj.weight",
+    "model.layers.21.mlp.down_proj.weight",
+    "model.layers.22.mlp.down_proj.weight",
+    "model.layers.23.mlp.down_proj.weight"
+   ],
+   "factor": 1.5,
+   "label": "Output of every MLP \u00d7 1.5"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 1.329,
+  "sample": {
+   "prompt": "I have three apples and eat one. How many are left?",
+   "before": "If you start with 3 apples and eat one, you will be left with:\n\n3 - 1 = 2 apples\n\nSo, there are 2 apples left after eating one.",
+   "after": "If you start with 3 apples and then eat one away from the remaining count:\n\n1. Start with: **3**\n2. Subtract eaten apple (which is already counted): **2**\n\nSo, after eating one apple, there will be **1** apple and \u2026"
+  }
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "weightpad_preset": 1,
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "name": "Remove a middle layer's MLP",
+ "description": "Sets the MLP of layer 12 to 0. On our test texts the model is 4% more confused, and it still knows the capital of France. But asked about three apples, it introduced itself instead of counting: \u201cHello! I'm Qwen\u201d.",
+ "chat": {
+  "max_tokens": 200,
+  "temperature": 0.7,
+  "seed": 42
+ },
+ "edits": [
+  {
+   "op": "fill",
+   "targets": [
+    "model.layers.12.mlp.gate_proj.weight",
+    "model.layers.12.mlp.up_proj.weight",
+    "model.layers.12.mlp.down_proj.weight"
+   ],
+   "value": 0.0,
+   "label": "Layer 12: MLP set to 0"
+  }
+ ],
+ "measured": {
+  "times_as_confused": 1.036,
+  "sample": {
+   "prompt": "Write one sentence about the sea.",
+   "before": "The vast expanse of the ocean is a place of endless beauty and wonder, where nature's majesty and human ingenuity come together in harmony to create an awe-inspiring spectacle that captivates visitors from all over the \u2026",
+   "after": "The vast and endless expanse of the ocean, with its blue waters, towering cliffs, and crystal-clear seas, is a breathtaking sight that captivates the soul."
+  }
+ }
+}

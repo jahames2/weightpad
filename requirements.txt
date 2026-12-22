@@ -5,6 +5,8 @@ torch>=2.6,<3
 transformers>=5.27,<6
 # transformers refuses to open .gguf files without accelerate
 accelerate>=1.1,<2
+# transformers brings it along anyway; the health check reads model files with it, one table at a time
+safetensors>=0.8,<1
 huggingface_hub>=1.0,<3
 gguf>=0.19,<1
 numpy>=1.26,<3

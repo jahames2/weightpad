@@ -28,6 +28,10 @@ MAX_PIECES = 1024  # longer texts are read in parts, to keep memory low
 HEAD_SLICE = 16    # word pieces whose guesses are worked out together: each takes one number per known word piece
 
 
+MEND = ("If one of your edits broke it, undo that edit and try again. If not, the model came like this: get a fresh "
+        "copy, or choose another model.")
+
+
 class AnalysisError(ValueError):
     """This can't be measured. `user_message` is a plain sentence that can be shown as it is."""
 

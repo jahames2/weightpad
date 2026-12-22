@@ -188,7 +188,7 @@ def test_closing_stops_a_measurement(win, qtbot):
     qtbot.waitUntil(lambda: not win.isVisible(), timeout=5000)
 
 
-@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "blind"])
+@pytest.mark.parametrize("key", ["health", "sweep", "layers", "lens", "blind"])
 def test_closing_during_the_last_step_of_the_timing_starts_nothing(win, qtbot, gate, monkeypatch, key):
     win.apply_edit(fill(mlp(win)))
     win.open_experiment(key)

@@ -12,6 +12,7 @@ from test_sweep import DOWN, UP
 
 from weightpad import report, theme
 from weightpad.blind_test import FIRST, BlindTest, Round
+from weightpad.health import Change, HealthResult, TableCheck
 from weightpad.importance import layer_importance
 from weightpad.lens import Guess, LensResult, Rung
 from weightpad.report import build_markdown, build_report, private, save_report
@@ -49,6 +50,8 @@ def results(qapp, chat_store):
     out = {"sweep": sweep(chat_store, {"op": "scale", "targets": [DOWN], "factor": 2}, [0.0, 2.0], texts=TEXTS,
                           prompts=[NASTY], reply_tokens=4),
            "layers": layer_importance(chat_store, texts=TEXTS), "lens": LensResult(NASTY, "chat", LADDER),
+           "health": HealthResult(NASTY, NASTY, tables=[TableCheck(NASTY, [2, 2], 4, nan=1), TableCheck(UP, [2, 2], 4)],
+                                  changes=[Change(0, UP, 4, 2, 0.01, 1.0), Change(1, DOWN, 4, 4, broken=True)]),
            "blind": BlindTest(0, [Round(NASTY, NASTY, "", True, FIRST)]), "stale": ["layers"]}
     chat_store.model_id = str(Path.home() / "secret-folder" / "my-model")
     return out
@@ -64,7 +67,7 @@ def test_web_page(chat_store, results):
     assert not page.open and not {"script", "a", "link", "iframe", "form"} & set(page.tags)
     assert all(k not in ("href", "onclick", "onload") for k, _v in page.attrs)
     sources = [v for k, v in page.attrs if k == "src"]
-    assert len(sources) == 4 and all(s.startswith("data:image/png;base64,") for s in sources)
+    assert len(sources) == 6 and all(s.startswith("data:image/png;base64,") for s in sources)
     for s in sources:
         assert QImage.fromData(base64.b64decode(s.partition(",")[2])).width() == 2 * report.CHART_SIZE[0]
     assert sources[0] != sources[1]  # one for light, one for dark
@@ -72,7 +75,8 @@ def test_web_page(chat_store, results):
     assert page.text.count("<script>alert(1)</script>") >= 5  # shown, not run
     for words in ("my-model", "switched off", "What changed", "2 of", "Which layers matter most?", report.STALE,
                   "Watch the answer form", "After layer", "They part ways here", "a · 50%",
-                  "your edited model breaks down",
+                  "your edited model breaks down", "This model is broken. 1 of its 8 numbers",
+                  "1 of 4 numbers broken (NaN)", "10%",
                   "1 of 1 right", "Chat with the edited model", "(the model wrote nothing)"):
         assert words in page.text, words
     assert "hidden" not in page.text and "secret-folder" not in text and str(Path.home()) not in text
@@ -85,7 +89,7 @@ def test_markdown(chat_store, results):
     plain = re.sub(r"\(data:image/png;base64,[A-Za-z0-9+/=]+\)", "", text)
     assert "<script" not in plain.replace("\\<", "") and not re.search(r"(?<!\\)\[x", plain)
     assert "http://" not in plain and "www.evil" not in plain and "secret-folder" not in text
-    assert text.count("](data:image/png;base64,") == 2
+    assert text.count("](data:image/png;base64,") == 3
     rows = [line for line in plain.splitlines() if line.startswith("|")]
     assert rows and all(len(re.findall(r"(?<!\\)\|", r)) in (3, 4, 5, 6) for r in rows)
     assert "> \\# big" in plain and "> 1\\. one" in plain and "> \\- two" in plain

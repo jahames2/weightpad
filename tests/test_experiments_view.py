@@ -116,12 +116,14 @@ def test_without_a_model(make):
 
     view = make(ModelStore())
     assert "Open a model first" in view.lead.text() and not view.report_card.button.isEnabled()
+    assert "No model is open" in view.pages.pop("health").info.text()  # it can check one that isn't open
     for page in view.pages.values():
         assert not page.start_button.isEnabled() and "Open a model first" in page.info.text()
 
 
 def test_models_that_cannot_be_measured_say_why(make, store):
     view = make(store)
+    assert view.pages.pop("health").start_button.isEnabled()  # it only looks at the numbers
     for page in view.pages.values():
         assert "tokenizer" in page.info.text() and not page.start_button.isEnabled()
     view = make(tiny("gemma2"))

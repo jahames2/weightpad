@@ -343,6 +343,8 @@ def _status(ctx):
                 "numbers": store.total_numbers(), "edits": len(store.edits), "can_undo": store.can_undo,
                 "can_redo": store.can_redo, "edits_saved": not ctx.win.edits.unsaved and not _off(store),
                 "switched_off_edits": _off(store)}
+        if ctx.win.models.broken:
+            out["warning"] = f"This model came with broken numbers, before any edit. {ctx.win.models.broken}"
     else:
         out["next"] = "No model is open. Use list_models, then open_model."
     return out

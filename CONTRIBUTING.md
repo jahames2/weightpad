@@ -86,7 +86,7 @@ nothing about your change.
 | `weightpad/grid_view.py`, `tensor_panel.py`, `edits_panel.py`, `tools_panel.py` | The table of numbers, both lists on the left, and Bulk tools |
 | `weightpad/chat*.py`, `confidence.py`, `prompting.py` | The chat, its settings, writing replies, and how sure the model was of each word |
 | `weightpad/diff*.py`, `stats*.py`, `model_map.py` | The What changed, Stats and Map tabs |
-| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `blind_*.py`, `report.py` | The experiments and the report |
+| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `blind_*.py`, `health*.py`, `report.py` | The experiments and the report |
 | `weightpad/models*.py`, `fetch.py`, `saving.py`, `gguf_export.py`, `preset_io.py` | Finding, downloading and saving models, and preset files |
 | `weightpad/agent*.py`, `agent_guide/` | The connection for AI agents, its rules, and the guide agents read |
 | `weightpad/theme.py`, `icons.py`, `widgets.py` | Colours, sizes, fonts, icons and shared parts of the interface |

@@ -212,7 +212,7 @@ def describe_word(text: str, word: Word) -> str:
     """What to show when the pointer is on a word: how sure the model was, and what it nearly said."""
     said = html.escape(text[word.start:word.end])
     if word.chance != word.chance:
-        return f"<b>{said}</b><br>The edited numbers are too extreme to tell how sure the AI was."
+        return f"<b>{said}</b><br>The model's numbers are too extreme to tell how sure the AI was."
     rows = "".join(f'<tr><td>{html.escape(other)}</td><td align="right">&nbsp;&nbsp;&nbsp;{percent(chance)}</td></tr>'
                    for other, chance in word.others)
     return (f"<b>{said}</b>: {percent(word.chance)} sure"

@@ -444,9 +444,14 @@ class MainWindow(QMainWindow):
             self.grid.go_to_cell(row, column)
 
     def open_experiment(self, key):
-        """Show "sweep", "layers", "lens" or "blind"."""
+        """Show "health", "sweep", "layers", "lens" or "blind"."""
         self.center.show_view(self.experiments)
         self.experiments.open_experiment(key)
+
+    def check_health(self):
+        """Look for what is wrong with the open model, as a page the user can read at leisure."""
+        self.open_experiment("health")
+        self.experiments.pages["health"].check_open_model()
 
     def save_report(self):
         self.center.show_view(self.experiments)

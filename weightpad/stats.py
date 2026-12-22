@@ -182,7 +182,8 @@ def explain(stats: TensorStats) -> list[tuple[str, str, str]]:
         out.append(("Far-out numbers", f"{s.kurtosis:+.2f}", _tail_sentence(s.kurtosis)))
     if s.nonfinite:
         broken = ("These are no longer real amounts (NaN or infinity). Even one can ruin a model's replies. "
-                  "Undo the edit that made them, or restore this table.")
+                  "If an edit made them, undo it or restore this table. If not, they came with the model, and it takes "
+                  "a fresh copy to be rid of them.")
     else:
         broken = "None. A broken number is one that is no longer a real amount (NaN or infinity)."
     out.append(("Broken numbers", f"{s.nonfinite:,}", broken))

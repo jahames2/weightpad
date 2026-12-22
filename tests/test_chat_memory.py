@@ -224,5 +224,6 @@ def test_sampling_values_from_the_model(chat_store):
 def test_errors_say_what_to_do(chat_store):
     say = chat_worker.explain_error
     assert "Undo the last edit" in say(RuntimeError("probability tensor contains either `inf`, `nan` or element < 0"))
+    assert "health check" in say(RuntimeError("probability tensor contains either `inf`, `nan` or element < 0"), False)
     assert "Close other programs" in say(RuntimeError("DefaultCPUAllocator: can't allocate memory"))
     assert "boom" in say(ValueError("boom")) and "Try again" in say(ValueError("boom"))

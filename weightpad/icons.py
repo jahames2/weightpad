@@ -33,7 +33,7 @@ ICON_NAMES = (
     "search", "close", "model", "revert", "heatmap", "fit", "copy", "stop", "send", "sun", "moon",
     "info", "warning", "error", "chevron-down", "arrow-down", "layers", "tensor", "sparkle", "settings",
     "trash", "check", "plus", "minus", "chart", "diff", "robot", "shield", "play", "blind", "map", "report",
-    "target", "regenerate", "edit", "prompt", "kofi", "arrow-up", "gauge",
+    "target", "regenerate", "edit", "prompt", "kofi", "arrow-up", "gauge", "health",
 )
 
 ICON_DIR = Path(__file__).resolve().parent / "icons"

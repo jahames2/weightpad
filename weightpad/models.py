@@ -631,6 +631,14 @@ def gguf_path(model_id: str) -> Path | None:
     return snap / src.file if snap else None
 
 
+def folder_of(where: str) -> Path | None:
+    """The folder or file on this computer that a path or a model id stands for. None: a model that isn't here."""
+    if system.is_path(where):
+        return Path(where).expanduser()
+    src = parse(where)
+    return Path(src.ref) if src.is_local else _snapshot(src.ref)
+
+
 # ---------------------------------------------------------------- hub checks
 @dataclass
 class HubInfo:

@@ -344,6 +344,7 @@ class ChatPanel(QWidget):
         self._error = None
         self._editing: int | None = None  # which message is being changed
         self._draft = ""                  # what was in the box before that
+        self.complete = False             # whether the newest message got every reply in full
         self._last_reply = None           # the reply that is being written again, and what to say if it stays the same
         self._removed: Removed | None = None  # what the reply that is being written, or was broken off, replaces
         self.reset_histories()
@@ -1015,6 +1016,7 @@ class ChatPanel(QWidget):
         self._lease.release()
         self._lease = None
         err, removed = self._error, self._removed
+        self.complete = not err and not w.stop_flag.is_set()
         fresh = self._ai_bubbles["edited"]
         if removed and self._answered("edited") == removed.at and not fresh.text().strip():
             self._removed = None  # nothing came in place of the old messages, so they stay

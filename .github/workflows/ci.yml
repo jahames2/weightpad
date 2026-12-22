@@ -103,6 +103,13 @@ jobs:
           python -m pip list
       - name: Run the tests, each file on its own
         run: python tools/run_tests.py -j 3
+      - name: What depends on real fonts, on the real screen
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          QT_QPA_PLATFORM: windows
+        run: >-
+          python tools/run_tests.py -j 1 tests/test_looks.py tests/test_experiments_view.py
+          tests/test_models_dialog.py tests/test_contrast.py
 
   windows-start:
     name: WeightPad.bat on Windows
@@ -116,9 +123,8 @@ jobs:
         with:
           python-version: "3.13"
       - name: Unpack it in a folder with awkward characters
-        run: |
-          mkdir -p "$RUNNER_TEMP/a folder (1) & more"
-          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder (1) & more"
+        shell: pwsh
+        run: git checkout-index -a -f --prefix="$env:RUNNER_TEMP\a folder (1) & more/"
       - name: Set up from nothing, then start it again without setting up
         shell: pwsh
         run: |

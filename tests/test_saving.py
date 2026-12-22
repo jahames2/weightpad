@@ -212,12 +212,14 @@ def two_templates(chat_store, tmp_path):
 
 def test_model_with_extra_templates_can_be_saved_over(chat_store, two_templates, monkeypatch):
     synced, real = [], os.fsync
-    monkeypatch.setattr(saving.os, "fsync", lambda fd: (synced.append(os.readlink(f"/proc/self/fd/{fd}")), real(fd)))
+    if sys.platform == "linux":  # which file it is can't be asked elsewhere
+        monkeypatch.setattr(saving.os, "fsync",
+                            lambda fd: (synced.append(os.readlink(f"/proc/self/fd/{fd}")), real(fd)))
     assert replace_problem(two_templates, "folder") is None
     assert save_folder(chat_store, two_templates) is None  # None: the older copy could be deleted
     assert os.listdir(two_templates.parent) == ["mine"]
     assert (two_templates / "additional_chat_templates" / "tool_use.jinja").read_text() == "{{ tools }}"
-    assert any(name.endswith("tool_use.jinja") for name in synced)
+    assert sys.platform != "linux" or any(name.endswith("tool_use.jinja") for name in synced)
 
 
 @pytest.mark.parametrize("spoil", [

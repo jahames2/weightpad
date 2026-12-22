@@ -2,6 +2,7 @@
 # Copyright (C) 2026 jahames
 import base64
 import re
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -100,6 +101,7 @@ def test_the_window_keeps_its_theme(chat_store, results):
     assert theme.name() == before and heard == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="these are the paths of the other systems")
 def test_private(monkeypatch):
     monkeypatch.setenv("HOME", "/srv/people/kim")
     assert private("see /srv/people/kim/models/a.gguf now") == "see a.gguf now"

@@ -1,17 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="4" y="4" width="56" height="56" rx="12" fill="#121218" stroke="#5f87af" stroke-width="2"/>
-  <rect x="11" y="14" width="13" height="11" rx="2" fill="#87afd7" opacity=".35"/>
-  <rect x="25.5" y="14" width="13" height="11" rx="2" fill="#af87d7" opacity=".45"/>
-  <rect x="40" y="14" width="13" height="11" rx="2" fill="#5fafaf" opacity=".3"/>
-  <rect x="11" y="27" width="13" height="11" rx="2" fill="#8787d7" opacity=".4"/>
-  <rect x="25.5" y="27" width="13" height="11" rx="2" fill="none" stroke="#eeeeff" stroke-width="1.4"/>
-  <rect x="40" y="27" width="13" height="11" rx="2" fill="#87afd7" opacity=".5"/>
-  <rect x="11" y="40" width="13" height="11" rx="2" fill="#5fafaf" opacity=".4"/>
-  <rect x="25.5" y="40" width="13" height="11" rx="2" fill="#5f87af" opacity=".5"/>
-  <rect x="40" y="40" width="13" height="11" rx="2" fill="#af87d7" opacity=".3"/>
-  <!-- the "0": a slashed zero drawn as shapes (no font dependency) -->
-  <g fill="none" stroke="#eeeeff" stroke-width="1.5" stroke-linecap="round">
-    <ellipse cx="32" cy="32.5" rx="2.4" ry="3.4"/>
-    <path d="M30.7 34.6L33.3 30.4" stroke-width="1"/>
-  </g>
+  <!-- Four numbers of a model. One was set to nothing, and has the corner that marks an edited cell in the app. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#15151d" stroke="#3a3a52" stroke-width="1.5"/>
+  <rect x="9" y="9" width="22" height="22" rx="5" fill="#f08c3a"/>
+  <rect x="9" y="33" width="22" height="22" rx="5" fill="#4a90e2"/>
+  <rect x="33" y="33" width="22" height="22" rx="5" fill="#f08c3a"/>
+  <rect x="33" y="9" width="22" height="22" rx="5" fill="#33334a"/>
+  <path d="M41 9H50a5 5 0 0 1 5 5V23z" fill="#d9a3f0"/>
 </svg>

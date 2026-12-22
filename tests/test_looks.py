@@ -4,6 +4,7 @@
 import math
 
 import pytest
+from conftest import real_fonts
 
 pytest.importorskip("pytestqt")
 from PySide6.QtCore import Qt
@@ -74,6 +75,7 @@ def test_replies_are_below_each_other_where_two_columns_would_be_too_narrow(make
 
 
 @pytest.mark.parametrize("width", [900, 1280])
+@real_fonts
 def test_every_tab_stays_in_sight(large_text, make_window, qapp, width):
     w = make_window(width, 700)
     bar = w.center.tabBar()
@@ -139,6 +141,7 @@ def test_a_model_on_its_way_is_not_called_no_model(make_window, qapp):
     assert w.tensors.tree.isVisible() and not w.tensors.empty_note.isVisible()
 
 
+@real_fonts
 def test_icons_grow_with_the_text(large_text, make_window):
     w = make_window()
     assert w.chat.settings_btn.iconSize().height() == theme.icon_size() > 16

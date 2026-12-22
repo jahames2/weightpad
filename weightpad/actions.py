@@ -213,6 +213,8 @@ def build_actions(win):
             ("blind", "Blind taste test", "blind", "Tell your edited model from the original without names"))]
     win.a_report = A("save_report", "Save a report…", win.save_report, "report", None,
                      "One file with your edits, what they changed and the results of your experiments", model)
+    win.a_break = A("first_break", "Break your first AI", lambda: win.first_break.start(), "sparkle", None,
+                    "Scramble some of a small model's numbers, ask it something, and repair it again")
     win.a_welcome = A("welcome", "Welcome tour", win.show_welcome, "sparkle", None, "Show the 4-step guide again")
     win.a_explain = A("explain", "What am I looking at?", win._explain, "help", "F1")
     win.a_shortcuts = A("shortcuts", "Keyboard shortcuts", win._shortcuts)
@@ -271,7 +273,7 @@ def build_menus(win):
     _fill(t, win.a_tools, None, *win.experiment_actions, None, win.a_report, None, win.a_agents)
 
     h = mb.addMenu("&Help")
-    _fill(h, win.a_welcome, win.a_explain, win.a_shortcuts, None, win.a_support, win.a_about)
+    _fill(h, win.a_break, win.a_welcome, win.a_explain, win.a_shortcuts, None, win.a_support, win.a_about)
 
 
 def _split_button(action, menu):

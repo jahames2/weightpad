@@ -67,6 +67,7 @@ if [ "$1 $2" = "-m venv" ]; then
 fi
 exec "$real" "$@"
 '''
+KILL = getattr(signal, "SIGKILL", None)  # Windows has none, and skips this file
 
 
 class Project:
@@ -217,7 +218,7 @@ def test_new_requirements_are_installed_after_an_update(project):
     assert project.starts() == []
 
 
-@pytest.mark.parametrize("how", [signal.SIGINT, signal.SIGKILL])
+@pytest.mark.parametrize("how", [signal.SIGINT, KILL])
 @pytest.mark.parametrize("where", ["VENV_HANGS", "PIP_HANGS"])
 def test_interrupted_setup_starts_over(project, how, where):
     text, code = project.interrupt(how, **{where: "1"})
@@ -258,7 +259,7 @@ def test_two_setups_at_once(project):
         r = project.run()
         assert r.returncode == 1 and "already being set up in another window" in r.stderr
     finally:
-        os.killpg(other.pid, signal.SIGKILL)
+        os.killpg(other.pid, KILL)
         other.wait()
 
 

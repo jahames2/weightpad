@@ -240,11 +240,14 @@ def test_welcome_card_keeps_the_keyboard_and_gives_it_back(window, qtbot):
     window.search.setFocus()
     qtbot.waitUntil(lambda: window.focusWidget() is window.search)
     window.a_welcome.trigger()
-    for key, mod in ((Qt.Key_Tab, Qt.NoModifier), (Qt.Key_Tab, Qt.NoModifier), (Qt.Key_Backtab, Qt.ShiftModifier)):
+    first, second = window.welcome.break_btn, window.welcome.ok_btn
+    assert window.focusWidget() is first
+    for key, mod, there in ((Qt.Key_Tab, Qt.NoModifier, second), (Qt.Key_Tab, Qt.NoModifier, first),
+                            (Qt.Key_Backtab, Qt.ShiftModifier, second)):
         qtbot.keyClick(window.focusWidget(), key, mod)
-        assert window.focusWidget() is window.welcome.ok_btn
+        assert window.focusWidget() is there
     window.focus_chat()
-    assert window.focusWidget() is window.welcome.ok_btn
+    assert window.focusWidget() is first
     qtbot.keyClick(window.focusWidget(), Qt.Key_Escape)
     assert not window.welcome.isVisible() and window.focusWidget() is window.search
     window.focus_chat()
@@ -375,10 +378,13 @@ def test_lines_between_panels_stay_behind_an_open_card(window, qtbot):
     window.welcome.close_overlay()
     window.a_welcome.trigger()
     window.resize(1200, 760)
-    qtbot.wait(30)
-    order = window.children()  # from the back to the front
-    lines = window.findChildren(QWidget, "qt_qmainwindow_extended_splitter", Qt.FindDirectChildrenOnly)
-    assert lines and all(order.index(line) < order.index(window.welcome) for line in lines)
+
+    def behind():
+        order = window.children()  # from the back to the front
+        lines = window.findChildren(QWidget, "qt_qmainwindow_extended_splitter", Qt.FindDirectChildrenOnly)
+        return lines and all(order.index(line) < order.index(window.welcome) for line in lines)
+
+    qtbot.waitUntil(lambda: bool(behind()), timeout=3000)
 
 
 def test_a_card_holds_back_the_windows_shortcuts(window, qtbot):

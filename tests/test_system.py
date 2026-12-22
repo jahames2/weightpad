@@ -65,6 +65,7 @@ def test_paths_and_names(on):
     assert not system.is_path("Qwen/Qwen2.5-0.5B-Instruct")
     assert system.last_part("Qwen/Qwen2.5") == "Qwen2.5" == system.last_part("/a/Qwen2.5/")
     on("windows")
+    assert system.is_path("/a/b") and system.is_path("\\\\server\\x")
     assert system.is_path("..\\x") and system.is_path(".\\x") and not system.is_path("Qwen/Qwen2.5-0.5B-Instruct")
 
 

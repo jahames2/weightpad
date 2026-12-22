@@ -395,8 +395,9 @@ class EditController(QObject):
         if menu.isEmpty():
             menu.addAction("Presets you save or load are listed here").setEnabled(False)
 
-    def load_preset_file(self, path, sure=False):
-        """Read a preset and apply it, opening its model first if needed. `sure`: the user already agreed to that."""
+    def load_preset_file(self, path, sure=False, then=None):
+        """Read a preset and apply it, opening its model first if needed. `sure`: the user already agreed to that.
+        `then` is called once it is applied."""
         if self.win.blocked():
             return
         try:
@@ -412,6 +413,8 @@ class EditController(QObject):
         def apply():
             if not self.apply_preset(data["edits"], data.get("chat", {}), label, data.get("description")):
                 self.restore_session(quiet=True)  # the reason why the preset wasn't applied stays in sight
+            elif then:
+                then()
 
         model = data.get("model") or self.store.model_id
         if not model:

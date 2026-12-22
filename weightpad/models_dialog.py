@@ -273,7 +273,7 @@ class ModelRow(QFrame):
         b.setProperty("role", "primary" if primary else "flat")
         b.setAccessibleName(f"{text}: {self.title.text()}")
         if icon:
-            b.setIcon(icons.icon(icon, "accent_text" if primary else "muted"))
+            b.setIcon(icons.icon(icon, "brand_text" if primary else "muted"))
         if tip:
             b.setToolTip(plain_tip(tip))
         b.setEnabled(enabled)

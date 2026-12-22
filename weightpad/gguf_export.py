@@ -276,10 +276,12 @@ def export_gguf(store, path: str | os.PathLike, full_precision: bool = False, na
                 arr = _halve(arr)
             w.add_tensor(new, arr)
         with partial_file(path) as tmp_file:
-            w.write_header_to_file(tmp_file)
-            w.write_kv_data_to_file()
-            w.write_tensors_to_file()
-            w.close()
+            try:
+                w.write_header_to_file(tmp_file)
+                w.write_kv_data_to_file()
+                w.write_tensors_to_file()
+            finally:
+                w.close()  # also after a failure: Windows can't remove a file that is still open
             with open(tmp_file, "rb+") as f:
                 os.fsync(f.fileno())
             if not replace and os.path.lexists(path):

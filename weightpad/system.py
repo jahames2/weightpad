@@ -47,7 +47,7 @@ def settings():
 # --------------------------------------------------------------------------- paths in text
 def is_path(text: str) -> bool:
     """Whether the text says where something is on this computer, and isn't a name such as Qwen/Qwen2.5-0.5B."""
-    starts = ("~", "./", "../", ".\\", "..\\") if WINDOWS else ("~", "./", "../")
+    starts = ("~", "/", "\\", "./", "../", ".\\", "..\\") if WINDOWS else ("~", "./", "../")
     return os.path.isabs(text) or text.startswith(starts)
 
 

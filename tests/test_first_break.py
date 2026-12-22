@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 jahames
+"""“Break your first AI”: the first thing WeightPad offers to do."""
+import pytest
+from window_helpers import env, fill, make_window, mlp, open_and_wait, other_model, tiny_model, write_json  # noqa: F401
+
+from weightpad import first_break, models, system
+from weightpad.preset_io import EXAMPLES_DIR, read_preset
+
+pytestmark = pytest.mark.qt_smoke
+
+
+@pytest.fixture
+def tiny_example(tmp_path, monkeypatch, tiny_model):  # noqa: F811
+    """The tiny model as the only one to choose, with a preset that wrecks it."""
+    flip = {"op": "scale", "targets": ["model.norm.weight"], "factor": -1.0}  # what was likeliest is now unlikeliest
+    preset = write_json(tmp_path / "wreck.json", tiny_model, [flip], name="Wreck")
+    monkeypatch.setattr(first_break, "EXAMPLES", {tiny_model: (preset, "The last step is upside down.")})
+    monkeypatch.setattr(models, "CATALOG", [models.Recommended(tiny_model, "Tiny", "", 1000, 4000, 100)])
+    monkeypatch.setitem(first_break.SETTINGS, "max_tokens", 8)
+    return tiny_model
+
+
+def replies(w):
+    return [w.chat.histories[side][-1]["content"] for side in ("edited", "original")]
+
+
+def run(w, qtbot):
+    w.a_break.trigger()
+    qtbot.waitUntil(lambda: w.first_break.card.isVisible(), timeout=30000)
+
+
+def test_every_example_is_for_its_model():
+    known = {r.model_id for r in models.CATALOG}
+    for model, (file, _what) in first_break.EXAMPLES.items():
+        assert read_preset(EXAMPLES_DIR / file)["model"] == model and model in known
+    assert next(iter(first_break.EXAMPLES)) == min(models.CATALOG, key=lambda r: r.download).model_id
+
+
+def test_break_and_repair(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    run(w, qtbot)
+    card = w.first_break.card
+    assert w.store.model_id == tiny_example and len(w.store.edits) == 1 and w.chat.compare.isChecked()
+    assert card.heading.text() == "You just broke an AI" and "upside down" in card.text.text()
+    edited, original = replies(w)
+    assert edited != original
+    card.main.click()
+    qtbot.waitUntil(lambda: card.isVisible(), timeout=30000)
+    assert card.heading.text() == "Good as new" and not w.store.edits
+    assert replies(w) == [original, original]
+    assert len(w.chat.turns) == 1  # asked again in the same place, not after its own broken answer
+    assert not card.main.isVisible()
+    card.close_btn.click()
+    assert not card.isVisible()
+
+
+def test_chat_settings_and_typed_text_are_left_alone(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    w.chat.input.setText("half a thought")
+    run(w, qtbot)
+    assert w.chat.input.text() == "half a thought"
+    assert w.chat.settings_card.values()["max_tokens"] > 8
+    assert w.chat.settings_card.values()["temperature"] > 0
+
+
+def test_own_edits_come_back(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    w.edits.apply_edit(fill(mlp(w, 1)))
+    mine = list(w.store.edits)
+    run(w, qtbot)
+    w.first_break.card.main.click()
+    qtbot.waitUntil(lambda: not w.chat.busy() and w.first_break.card.isVisible(), timeout=30000)
+    assert w.store.edits == mine
+
+
+def test_same_answer_is_not_called_broken(make_window, qtbot, tiny_example, tmp_path, monkeypatch):  # noqa: F811
+    tame = write_json(tmp_path / "tame.json", tiny_example,
+                      [{"op": "scale", "targets": ["model.embed_tokens.weight"], "factor": 1.0}])
+    monkeypatch.setattr(first_break, "EXAMPLES", {tiny_example: (tame, "Nothing much.")})
+    w = make_window()
+    run(w, qtbot)
+    assert w.first_break.card.heading.text() == "It took that well"
+
+
+def test_card_goes_when_someone_carries_on(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    run(w, qtbot)
+    w.edits.apply_edit(fill(mlp(w, 1)))
+    assert not w.first_break.card.isVisible()
+
+
+def test_stopping_the_answer_shows_no_card(make_window, qtbot, tiny_example, monkeypatch):  # noqa: F811
+    monkeypatch.setitem(first_break.SETTINGS, "max_tokens", 400)
+    w = make_window()
+    w.a_break.trigger()
+    qtbot.waitUntil(w.chat.busy, timeout=30000)
+    w.chat.stop()
+    qtbot.waitUntil(lambda: not w.chat.busy(), timeout=30000)
+    qtbot.wait(30)
+    assert not w.first_break.card.isVisible()
+
+
+def test_from_the_welcome_card(make_window, qtbot, env, tiny_example):  # noqa: F811
+    system.settings().setValue("ui/welcome_done", False)
+    w = make_window(autoload=True)
+    assert "Tiny" in w.welcome.needs.text() and "already" in w.welcome.needs.text()
+    w.welcome.break_btn.click()
+    qtbot.waitUntil(lambda: w.first_break.card.isVisible(), timeout=30000)
+    assert not w.start_card.isVisible() and env.models_shown == []
+    assert system.settings().value("ui/welcome_done", False, type=bool)
+
+
+def test_waits_for_a_model_that_is_opening(make_window, qtbot, other_model, tiny_example):  # noqa: F811
+    w = make_window()
+    w.open_model(other_model)
+    run(w, qtbot)
+    assert w.store.model_id == tiny_example
+
+
+def test_says_what_it_downloads(make_window, tiny_example, monkeypatch):  # noqa: F811
+    w = make_window()
+    monkeypatch.setattr(w.models, "available", lambda _m: False)
+    assert "downloads Tiny" in w.first_break.what_it_needs()

@@ -72,7 +72,7 @@ def button(text: str, role: str | None = None, icon: str | None = None) -> QPush
     if role:
         b.setProperty("role", role)
     if icon:
-        b.setIcon(icons.icon(icon, "accent_text" if role == "primary" else "text"))
+        b.setIcon(icons.icon(icon, "brand_text" if role == "primary" else "text"))
         b.icon_name = icon
     return b
 
@@ -81,7 +81,7 @@ def retint(widget: QWidget):
     """Give every button made by button() its icon in the colours of the new theme."""
     for b in widget.findChildren(QPushButton):
         if hasattr(b, "icon_name"):
-            b.setIcon(icons.icon(b.icon_name, "accent_text" if b.property("role") == "primary" else "text"))
+            b.setIcon(icons.icon(b.icon_name, "brand_text" if b.property("role") == "primary" else "text"))
 
 
 def card(margin: int = 12) -> tuple[QFrame, QVBoxLayout]:

@@ -38,6 +38,11 @@ import torch
 from huggingface_hub import constants as hf_constants
 
 
+# GitHub's tests run a second time there with the real thing, for these.
+real_fonts = pytest.mark.skipif(sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen",
+                                reason="without a screen, Windows gives Qt no fonts to measure")
+
+
 @pytest.fixture(autouse=True)
 def private_home(tmp_path_factory, monkeypatch):
     """Fresh home, settings, cache and model folders for this test only."""

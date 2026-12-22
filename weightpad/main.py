@@ -22,6 +22,7 @@ from .diff_view import DiffView
 from .edit_controller import EditController
 from .edits_panel import EditsPanel, plural
 from .experiments_view import ExperimentsView
+from .first_break import FirstBreak
 from .help_dialogs import show_problem as show_error
 from .jobs import Job
 from .model_controller import ModelController
@@ -158,11 +159,13 @@ class MainWindow(QMainWindow):
         self._build_statusbar()
         self.toast = WindowToast(self)
         self.welcome = WelcomeOverlay(self)
+        self.welcome.break_requested.connect(self._break_wanted)
         self.welcome.closed.connect(self._welcome_closed)
+        self.first_break = FirstBreak(self)
         self.start_card = StartCard(self)
         self.start_card.closed.connect(self._next_at_start)
         self.palette_card = CommandPalette(self)
-        self._card_waits = self._models_wait = False  # what still has to be shown at the start
+        self._card_waits = self._models_wait = self._break_waits = False  # what still has to be shown at the start
         theme.bus.changed.connect(self._retheme)
         self._restore_ui()
         self._retheme()
@@ -195,9 +198,15 @@ class MainWindow(QMainWindow):
         if self._card_waits:
             self._card_waits = False
             self.start_card.open()
+        elif self._break_waits:  # it finds itself a model
+            self._break_waits = self._models_wait = False
+            QTimer.singleShot(0, self.first_break.start)
         elif self._models_wait:
             self._models_wait = False
             QTimer.singleShot(0, self.open_models)
+
+    def _break_wanted(self):
+        self._break_waits, self._card_waits = True, False  # nothing in between: the start card comes next time
 
     def _welcome_closed(self):
         self.settings.setValue("ui/welcome_done", True)
@@ -415,6 +424,7 @@ class MainWindow(QMainWindow):
             self.a_compare.setChecked(on)
 
     def show_welcome(self):
+        self.welcome.tell_needs(self.first_break.what_it_needs())
         self.welcome.open()
 
     def open_palette(self):

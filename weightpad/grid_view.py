@@ -733,7 +733,7 @@ class TensorGrid(QTableView):
         if m.heatmap:
             p.drawImage(box, _heat_image(strength))
         chosen = np.zeros((rows + 2, cols + 2), bool)  # one extra cell all round, to find the outline
-        tint = theme.color("selection", theme.SELECTION_ALPHA)
+        tint = theme.color("marked", theme.SELECTION_ALPHA)
         for t, b, left, r in self.selected_blocks():
             chosen[max(0, t - r0 + 1):max(0, b - r0 + 1), max(0, left - c0 + 1):max(0, r - c0 + 1)] = True
             p.fillRect(QRect((left - c0) * cw + x0, (t - r0) * rh + y0, (r - left) * cw, (b - t) * rh) & box, tint)

@@ -314,7 +314,7 @@ class ToolsDialog(QDialog):
         self.cancel_button.clicked.connect(self.reject)
         self.apply_button = QPushButton(" Apply")
         self.apply_button.setProperty("role", "primary")
-        self.apply_button.setIcon(icons.icon("check", "accent_text"))
+        self.apply_button.setIcon(icons.icon("check", "brand_text"))
         self.apply_button.setDefault(True)
         self.apply_button.clicked.connect(self._apply)
         buttons.addWidget(self.cancel_button)

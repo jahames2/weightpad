@@ -5,7 +5,7 @@
 Usage (from the project root; needs about 3 GB of free memory and two minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/screenshots.py [OUT_DIR]
 
-Writes start.png, chat-compare.png, experiments.png and map.png.
+Writes start.png, chat-compare.png, answer-form.png, experiments.png and map.png.
 Settings and presets go to a temporary folder in ~/.cache that is deleted afterwards.
 """
 from __future__ import annotations
@@ -24,8 +24,9 @@ _CACHE.mkdir(parents=True, exist_ok=True)
 TMP = Path(tempfile.mkdtemp(prefix="weightpad-shots-", dir=_CACHE))
 os.environ["XDG_DATA_HOME"] = str(TMP)
 os.environ["XDG_CONFIG_HOME"] = str(TMP / "config")
+os.environ.setdefault("QT_SCALE_FACTOR", "2")  # sharp letters on every screen
 
-from PySide6.QtCore import QItemSelection, QItemSelectionModel, QTimer  # noqa: E402
+from PySide6.QtCore import QItemSelection, QItemSelectionModel, QPoint, QRect, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from _common import answer_questions  # noqa: E402
@@ -99,6 +100,19 @@ def main():
         w.a_compare.setChecked(True)
         ask(QUESTION)
         shot("chat-compare", w.numbers)
+
+        # the same edit, layer by layer: the whole page, in a taller window
+        w.resize(SIZE[0], 1180)
+        w.open_experiment("lens")
+        lens = w.experiments.pages["lens"]
+        lens.start()
+        wait(lambda: lens.job is None and lens.result)
+        settle(1.5)
+        app.focusWidget() and app.focusWidget().clearFocus()
+        end = lens.hint.mapTo(lens, QPoint(0, lens.hint.height())).y()
+        lens.grab(QRect(0, 0, lens.width(), end + 16)).save(str(out / "answer-form.png"))
+        print("saved", out / "answer-form.png", flush=True)
+        w.resize(*SIZE)
 
         # a few edits and a normal chat
         w.a_compare.setChecked(False)

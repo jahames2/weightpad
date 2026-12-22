@@ -2,6 +2,18 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.4.0 — 2026-12-22
+
+- **“How sure” in the chat.** Press it and every word is shaded by how sure the AI was of it. Point at a word to see what
+  the AI nearly said. This shows damage that the text itself hides. It also works on replies that are already there, and
+  next to the original.
+- **“Watch the answer form”, a new experiment.** Type a text and see every layer's best guess for the next word: the
+  original model beside your edited one, with a line where they first part ways. The result is also in the report. It
+  works with Llama, Qwen, Mistral, Phi-3 and SmolLM models.
+- After you stopped “Break your first AI”, it could still show a result with an old or cut-off answer. Now it shows none.
+- On a Mac, starting WeightPad twice during its first setup could damage the installation. The second window now
+  asks you to wait, as on Linux. WeightPad still hasn't run on a real Mac.
+
 ## 0.3.0 — 2026-12-22
 
 - **WeightPad runs on Windows.** Double-click `WeightPad.bat`: it sets everything up the first time, offers to

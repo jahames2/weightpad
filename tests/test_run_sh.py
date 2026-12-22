@@ -52,6 +52,7 @@ real={shlex.quote(sys.executable)}
 [ "$1 $2" != "-m pip" ] || exit 1   # this Python has none; and never let it reach the one running the tests
 case "$*" in
   *version_info\\ *) [ -z "$OLD_PYTHON" ] || exit 1 ;;
+  *platform.machine*) echo "${{PYTHON_CHIP:-arm64}}"; exit ;;
   *platform*) [ -z "$OLD_PYTHON" ] || {{ echo 3.9.2; exit; }} ;;
   *ensurepip*) [ -z "$NO_VENV" ] || exit 1 ;;
 esac
@@ -389,6 +390,20 @@ def test_mac_without_a_new_python(project):
     assert r.returncode == 1 and "python.org/downloads" in r.stderr and "this Mac has Python 3.9.2" in r.stderr
     assert "app menu" not in r.stderr
     assert "WeightPad.command" in project.run("--install-desktop", OSTYPE="darwin24", OLD_PYTHON="").stderr
+
+
+def test_mac_with_a_python_for_intel_chips(project):
+    project.stub("uname", "#!/bin/bash\necho arm64\n")
+    r = project.run(OSTYPE="darwin24", PYTHON_CHIP="x86_64")
+    assert r.returncode == 1 and "made for Macs with an Intel chip" in r.stderr and not project.log.read_text()
+
+
+def test_mac_with_homebrew_is_not_told_about_linux(project):
+    project.stub("uname", "#!/bin/bash\necho arm64\n")
+    (project.bin / "apt-get").unlink()
+    project.stub("brew", "#!/bin/bash\n")
+    r = project.run(OSTYPE="darwin24", OLD_PYTHON="1")
+    assert r.returncode == 1 and "brew install" in r.stderr and "Linux" not in r.stderr
 
 
 def test_double_click_file_for_macs(project):

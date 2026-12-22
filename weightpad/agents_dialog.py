@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFra
                                QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
                                QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
-from . import icons, theme
+from . import icons, system, theme
 from .agent_bridge import install_command
 from .agent_server import ANOTHER_WINDOW, AgentServer
 from .edit_controller import plural
@@ -740,7 +740,7 @@ class AgentsController(QObject):
         else:
             self._tell("This can't be undone in one go", "You also changed or removed edits from before the agent "
                        "started, so WeightPad can't tell which list you would want back. Nothing was changed. Use Undo "
-                       "(Ctrl+Z) to go back step by step.")
+                       f"({system.keys('Ctrl+Z')}) to go back step by step.")
 
     def _tell(self, title, text, yes="", then=None):
         box = QDialog(self.win)
@@ -782,7 +782,7 @@ class AgentsController(QObject):
 
         def failed(error, details):
             win.show_error("Couldn't undo everything", "Nothing was changed. Close other programs to free some memory, "
-                           "then try again, or use Undo (Ctrl+Z) step by step.", f"{error}\n\n{details}")
+                           f"then try again, or use Undo ({system.keys('Ctrl+Z')}) step by step.", f"{error}\n\n{details}")
 
         job = Job(win.store, "agent", "The agent's edits are being undone", lambda job: win.store.set_edits(
             edits, label="undid everything the agent did", lease=job.lease), self)

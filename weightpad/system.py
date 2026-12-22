@@ -56,7 +56,7 @@ def last_part(name: str) -> str:
     return os.path.basename(name.rstrip("/\\" if WINDOWS else "/"))
 
 
-RESERVED = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)(?=\.|$)", re.I)
+RESERVED = re.compile(r"^(?:con|prn|aux|nul|com\d|lpt\d)(?=\.|$)", re.I)
 
 
 def allowed_name(name: str) -> str:

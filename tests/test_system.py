@@ -73,7 +73,7 @@ def test_paths_and_names(on):
 
 @pytest.mark.parametrize("typed, name", [
     ("aux", "aux-model"), ("CON.v2", "CON-model.v2"), ("com1", "com1-model"), ("Constance", "Constance"),
-    ("com10x", "com10x"), ('a:b*c?"d<e>f|g\\h', "a-b-c-d-e-f-g-h"), ("ends with a dot.", "ends-with-a-dot"),
+    ("com10x", "com10x"), ("falcon", "falcon"), ("beacon.v2", "beacon.v2"), ('a:b*c?"d<e>f|g\\h', "a-b-c-d-e-f-g-h"), ("ends with a dot.", "ends-with-a-dot"),
     ("a" * 79 + ".b", "a" * 79)])
 def test_model_names_that_windows_accepts(typed, name):
     assert safe_name(typed) == name

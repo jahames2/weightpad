@@ -83,6 +83,13 @@ def test_interrupted_setup_starts_over(setup):
     assert code == 0 and did[0] == "venv" and not Path(setup.start.UNFINISHED).exists()
 
 
+def test_two_setups_at_once_leave_each_other_alone(setup, capfd):
+    Path(setup.start.HOME).mkdir(parents=True)
+    with setup.start.only_one():
+        assert setup.run("--setup-only") == (1, []) and "another window" in capfd.readouterr().out
+    assert setup.run("--setup-only")[0] == 0
+
+
 def test_an_update_only_installs_packages(setup):
     setup.run("--setup-only")
     with (setup.here / "requirements.txt").open("a") as f:

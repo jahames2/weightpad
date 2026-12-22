@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QVBoxLayout
 
 from . import models, theme
-from .preset_io import EXAMPLES_DIR
+from .preset_io import EXAMPLES_DIR, PresetError, read_preset
 from .widgets import text_label
 
 QUESTION = "What is the capital of France?"
@@ -84,6 +84,7 @@ class FirstBreak(QObject):
         self.win = win
         self.card = ResultCard(win.center)
         self._stage = ""  # "", "breaking" or "repairing": what the answer that is being written will show
+        self._before = None  # the newest question before ours: still the newest if ours was stopped
         self._edits = None  # the preset's, to notice when someone changes them
         self._wait = QTimer(self, singleShot=True, interval=200, timeout=self.start)
         win.chat.busy_changed.connect(self._answered)
@@ -111,7 +112,22 @@ class FirstBreak(QObject):
             self._wait.start()
             return
         self._stage = ""
-        self.win.edits.load_preset_file(EXAMPLES_DIR / EXAMPLES[self.model()][0], sure=True, then=self._ask_broken)
+        file, edits = EXAMPLES_DIR / EXAMPLES[self.model()][0], self.win.edits
+        if self.win.store.loaded and self.win.store.model_id == self.model():
+            if self._is_broken(file):  # a second time on top of the first would leave Repair with half the work
+                if not self.win.blocked():
+                    self._ask_broken()
+                return
+            if not edits.confirm_discard("Breaking this model"):
+                return
+        edits.load_preset_file(file, sure=True, then=self._ask_broken, keep_chat=True)
+
+    def _is_broken(self, file) -> bool:
+        """Whether the model has exactly the preset's edits already, from before or from last time."""
+        try:
+            return self.win.store.edits == read_preset(file)["edits"]
+        except PresetError:
+            return False  # loading it says what is wrong
 
     def _ask_broken(self):
         store = self.win.store
@@ -122,6 +138,8 @@ class FirstBreak(QObject):
     def _ask(self, stage: str):
         """Ask both models, with settings of our own for this one question."""
         chat = self.win.chat
+        chat.cancel_edit()  # or the question would replace an earlier message and all that came after it
+        self._before = chat.turns[-1] if chat.turns else None
         before = chat.settings()
         chat.apply_settings(SETTINGS)
         chat.compare.setChecked(True)
@@ -144,6 +162,8 @@ class FirstBreak(QObject):
         stage, self._stage = self._stage, ""
         self.win.toast.hide()  # “Loaded preset…” would lie on top of the card, which says the same
         chat = self.win.chat
+        if not chat.turns or chat.turns[-1] is self._before:
+            return  # stopped before there was an answer
         last = [chat.histories[side][-1] for side in ("edited", "original")]
         if any(m["role"] != "assistant" for m in last):
             return  # stopped, or it failed; the chat says so
@@ -164,9 +184,9 @@ class FirstBreak(QObject):
                            "ask again.")
 
     def _repair(self):
-        self.card.hide()
         if self.win.blocked():
             return
+        self.card.hide()
         self._edits = None  # this change is ours
         self.win.edits.undo()
         self._ask("repairing")

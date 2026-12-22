@@ -395,9 +395,9 @@ class EditController(QObject):
         if menu.isEmpty():
             menu.addAction("Presets you save or load are listed here").setEnabled(False)
 
-    def load_preset_file(self, path, sure=False, then=None):
+    def load_preset_file(self, path, sure=False, then=None, keep_chat=False):
         """Read a preset and apply it, opening its model first if needed. `sure`: the user already agreed to that.
-        `then` is called once it is applied."""
+        `then` is called once it is applied. `keep_chat`: leave out the preset's chat settings."""
         if self.win.blocked():
             return
         try:
@@ -411,7 +411,8 @@ class EditController(QObject):
             self._recent.add(os.path.abspath(path))
 
         def apply():
-            if not self.apply_preset(data["edits"], data.get("chat", {}), label, data.get("description")):
+            chat = None if keep_chat else data.get("chat", {})
+            if not self.apply_preset(data["edits"], chat, label, data.get("description")):
                 self.restore_session(quiet=True)  # the reason why the preset wasn't applied stays in sight
             elif then:
                 then()
@@ -453,7 +454,7 @@ class EditController(QObject):
                 text += f" (and {len(warnings) - 1} more)"
         elif description:
             text += f" — {description}"
-        if not self._apply_chat(chat_settings):
+        if chat_settings is not None and not self._apply_chat(chat_settings):
             text, kind = text + ". Its chat settings can't be read and were left out", "warning"
         try:
             kept = self._keep_pending()

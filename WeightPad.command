@@ -3,4 +3,5 @@
 # Copyright (C) 2026 jahames
 #
 # For a Mac: double-click this file to start WeightPad. The first time, it sets WeightPad up.
-exec "$(dirname -- "$0")/run.sh" "$@"
+# run.sh is given to Bash to read, because macOS can refuse to start a second downloaded program.
+exec /bin/bash "$(dirname -- "$0")/run.sh" "$@"

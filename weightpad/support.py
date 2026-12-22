@@ -7,8 +7,8 @@ card at every start, and the window behind the heart button. Nothing else asks f
 is locked, and nothing is tracked: whether someone opened a link is neither sent nor remembered, and
 never changes what is shown. A link opens in the user's own browser, and only when they click it.
 
-TO SET UP: fill in the two addresses below. While one is empty (or isn't exactly the kind of address
-in its example) nothing is opened: the donate button says the page is coming soon, and the GitHub
+The page name is also in .github/FUNDING.yml. While an address below is empty (or isn't exactly the
+kind of address it should be) nothing is opened: the donate button says the page is coming soon, and the GitHub
 buttons aren't shown.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 SUPPORT_URLS: dict[str, str] = {
-    "Ko-fi": "",  # "https://ko-fi.com/<name>"
+    "Ko-fi": "https://ko-fi.com/jahames1",
 }
 PROJECT_URL = "https://github.com/jahames2/weightpad"
 

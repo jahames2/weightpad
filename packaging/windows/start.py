@@ -123,8 +123,30 @@ def make_env():
         raise Problem("The Python environment couldn't be created in %s. The message above says why." % ENV)
 
 
+def only_one():
+    """An open file that no other setup can lock until it is closed: two at once would delete each other's work."""
+    f = open(os.path.join(HOME, "env-lock"), "w")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise Problem("WeightPad is already being set up in another window. Wait for it to finish, then open "
+                      "WeightPad.bat again.")
+    return f
+
+
 def setup():
     os.makedirs(HOME, exist_ok=True)
+    with only_one():
+        return 0 if ready() else install()  # ready: the other window finished while we were looking
+
+
+def install():
     wanted = fingerprint()
     sound = not os.path.exists(UNFINISHED) and works("-m", "pip", "--version")
     if not sound and in_env():

@@ -59,6 +59,9 @@ new_enough() {
   "$1" -c "import sys; sys.exit(sys.version_info < tuple(map(int, '$min_python'.split('.'))))" 2>/dev/null
 }
 
+# A Mac's own python3 is too old, or only a stand-in that offers to install Apple's developer tools.
+apples_own() { [ -n "$mac" ] && [ "$(command -v "$1")" = /usr/bin/python3 ]; }
+
 # the command that installs system packages here: package_command APT DNF PACMAN
 package_command() {
   if command -v apt-get >/dev/null; then echo "sudo apt install $1"
@@ -70,17 +73,28 @@ package_command() {
 
 # Sets $python to a Python that can run WeightPad and make a virtual environment.
 find_python() {
-  local p version command other="your system's package manager (the package is usually called"
+  local p version command intel= other="your system's package manager (the package is usually called"
   python=
   for p in python3 python3.14 python3.13 python3.12 python3.11; do
-    if command -v "$p" >/dev/null && new_enough "$p"; then python=$p; break; fi
+    command -v "$p" >/dev/null && ! apples_own "$p" && new_enough "$p" || continue
+    if [ -n "$mac" ] && [ "$("$p" -c 'import platform; print(platform.machine())')" != arm64 ]; then
+      intel=yes   # brought along from an older Mac; there is no PyTorch for it
+      continue
+    fi
+    python=$p
+    break
   done
   if [ -z "$python" ]; then
-    version=$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)
+    [ -z "$intel" ] || fail "The Python on this Mac is made for Macs with an Intel chip, and WeightPad needs one for Apple chips." \
+      "Get it from https://www.python.org/downloads/ and install it, then start WeightPad again."
+    version=
+    apples_own python3 || version=$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)
     command=$(package_command "python3.11 python3.11-venv" "python3.12" "python")
     [ -z "$mac" ] || [ -n "$command" ] || fail \
       "WeightPad needs Python $min_python or newer${version:+, and this Mac has Python $version}." \
       "Get it from https://www.python.org/downloads/ and install it, then start WeightPad again."
+    [ -z "$mac" ] || fail "WeightPad needs Python $min_python or newer${version:+, and this Mac has Python $version}." \
+      "Install it with:" "" "    $command" "" "then start WeightPad again."
     fail "WeightPad needs Python $min_python or newer${version:+, and this computer has Python $version}." \
       "Install it with:" "" "    ${command:-$other python3)}" "" \
       "then run ./run.sh again. If that package can't be found, your Linux version is too old for it;" \

@@ -12,6 +12,7 @@ from weightpad import support, support_view, system
 from window_helpers import *  # noqa: F403
 
 ROOT = Path(__file__).resolve().parents[1]
+REAL_KOFI = support.SUPPORT_URLS["Ko-fi"]
 KOFI, GITHUB = "https://ko-fi.com/example", "https://github.com/example/weightpad"
 
 
@@ -56,6 +57,12 @@ def test_wrong_donation_links_count_as_not_set_up(opened, monkeypatch, url):
 def test_wrong_project_links_count_as_not_set_up(monkeypatch, url):
     monkeypatch.setattr(support, "PROJECT_URL", url)
     assert support.project_url() == ""
+
+
+def test_our_own_page_is_set_up_the_same_everywhere():
+    assert REAL_KOFI == "https://ko-fi.com/jahames1" and support._KOFI_PAGE.fullmatch(REAL_KOFI)
+    assert f"ko_fi: {REAL_KOFI.rsplit('/', 1)[1]}" in (ROOT / ".github" / "FUNDING.yml").read_text("utf-8").splitlines()
+    assert REAL_KOFI in (ROOT / "README.md").read_text("utf-8")
 
 
 def test_only_the_two_addresses_can_be_opened(opened, links):

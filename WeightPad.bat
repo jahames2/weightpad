@@ -14,7 +14,7 @@ set "done="
 set python="%LOCALAPPDATA%\weightpad\env\Scripts\python.exe"
 if exist %python% call :try %*
 if defined done goto end
-for %%V in (3.13 3.12 3.14 3.11) do if not defined done call :launcher %%V %*
+for %%V in (3.13 3.12 3.14 3.11 3.15) do if not defined done call :launcher %%V %*
 if defined done goto end
 set python=python
 call :try %*
@@ -56,7 +56,7 @@ exit /b
 
 rem Runs start.py with %python%. Sets "done" unless another Python should be tried.
 :try
-%python% -c "import sys" >nul 2>nul || exit /b
+%python% -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>nul || exit /b
 %python% "%start%" %*
 set "code=%errorlevel%"
 if "%code%"=="0" set "done=yes"

@@ -58,11 +58,79 @@ def test_break_and_repair(make_window, qtbot, tiny_example):  # noqa: F811
 def test_chat_settings_and_typed_text_are_left_alone(make_window, qtbot, tiny_example):  # noqa: F811
     w = make_window()
     open_and_wait(w, qtbot, tiny_example)
+    w.chat.apply_settings({"instructions": "Talk like a pirate", "temperature": 0.2, "max_tokens": 33})
+    before = w.chat.settings()
     w.chat.input.setText("half a thought")
     run(w, qtbot)
     assert w.chat.input.text() == "half a thought"
-    assert w.chat.settings_card.values()["max_tokens"] > 8
-    assert w.chat.settings_card.values()["temperature"] > 0
+    assert w.chat.settings() == before
+
+
+def say(w, qtbot, text):
+    w.chat.input.setText(text)
+    w.chat.send()
+    qtbot.waitUntil(lambda: not w.chat.busy(), timeout=30000)
+
+
+def repair(w, qtbot):
+    w.first_break.card.main.click()
+    qtbot.waitUntil(lambda: not w.chat.busy() and w.first_break.card.isVisible(), timeout=30000)
+
+
+def test_asks_before_it_replaces_unsaved_edits(make_window, qtbot, env, tiny_example):  # noqa: F811
+    w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    w.edits.apply_edit(fill(mlp(w, 1)))
+    mine = list(w.store.edits)
+    env.press = "Cancel"
+    w.a_break.trigger()
+    assert len(env.asked) == 1 and "Breaking this model" in env.asked[0]
+    assert w.store.edits == mine and not w.chat.busy()
+
+
+def test_repair_works_after_breaking_twice(make_window, qtbot, env, tiny_example):  # noqa: F811
+    w = make_window()
+    run(w, qtbot)
+    w.first_break.card.close_btn.click()
+    run(w, qtbot)
+    repair(w, qtbot)
+    assert not w.store.edits and env.asked == []
+
+
+def test_repair_works_after_a_restart(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    run(w, qtbot)
+    w.close()
+    w = make_window(autoload=True)
+    qtbot.waitUntil(lambda: w.store.loaded and w.loader is None, timeout=30000)
+    assert w.store.edits
+    run(w, qtbot)
+    repair(w, qtbot)
+    assert not w.store.edits
+
+
+def test_an_earlier_chat_is_kept(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    say(w, qtbot, "one")
+    say(w, qtbot, "two")
+    w.chat.edit_message(w.chat.panes["edited"].bubbles()[0])
+    run(w, qtbot)
+    assert [t.text for t in w.chat.turns] == ["one", "two", first_break.QUESTION]
+
+
+def test_repair_waits_for_a_reply(make_window, qtbot, tiny_example):  # noqa: F811
+    w = make_window()
+    run(w, qtbot)
+    w.chat.apply_settings({"max_tokens": 300})
+    w.chat.input.setText("something else")
+    w.chat.send()
+    w.first_break.card.main.click()
+    assert w.first_break.card.isVisible() and w.store.edits
+    w.chat.stop()
+    qtbot.waitUntil(lambda: not w.chat.busy(), timeout=30000)
+    repair(w, qtbot)
+    assert not w.store.edits
 
 
 def test_own_edits_come_back(make_window, qtbot, tiny_example):  # noqa: F811
@@ -95,6 +163,10 @@ def test_card_goes_when_someone_carries_on(make_window, qtbot, tiny_example):  #
 def test_stopping_the_answer_shows_no_card(make_window, qtbot, tiny_example, monkeypatch):  # noqa: F811
     monkeypatch.setitem(first_break.SETTINGS, "max_tokens", 400)
     w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    w.chat.compare.setChecked(True)
+    w.chat.apply_settings({"max_tokens": 4})
+    say(w, qtbot, first_break.QUESTION)  # an older answer to the same question must not be taken for the new one
     w.a_break.trigger()
     qtbot.waitUntil(w.chat.busy, timeout=30000)
     w.chat.stop()

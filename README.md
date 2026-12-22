@@ -21,7 +21,7 @@ the numbers in every table to zero, and it still answered "The capital of France
 
 ## Quick start
 
-**Windows and Mac:** [download the .zip](https://github.com/jahames2/weightpad/archive/refs/heads/main.zip) and
+**Windows and Mac:** On a Mac, first install Python from [python.org](https://www.python.org/downloads/). Then [download the .zip](https://github.com/jahames2/weightpad/archive/refs/heads/main.zip) and
 extract it. Then double-click **WeightPad.bat** on Windows, or **WeightPad.command** on a Mac.
 
 **Linux:**
@@ -42,9 +42,13 @@ Both warn about programs from makers they don't know, and a small free project l
 known. The files are plain text, so you can open them in an editor and read what they do first.
 
 - **Windows:** in the blue window, choose *More info*, then *Run anyway*.
-- **Mac:** open *System Settings → Privacy & Security*, scroll down and choose *Open Anyway*.
+- **Mac:** choose *Done* in the warning, not *Move to Trash*. Then open *System Settings → Privacy & Security*,
+  scroll down, choose *Open Anyway* and enter your password. If Terminal asks whether it may use your Downloads
+  folder, allow it.
 
 </details>
+
+On a Mac, leave the Terminal window open while you use WeightPad, and press ⌘ wherever this page says Ctrl.
 
 When the window opens, click **Break your first AI**. WeightPad gets a small model (270 MB), scrambles some of its numbers, and asks it
 and the original the same question. **Repair it** puts every number back.
@@ -101,14 +105,15 @@ WeightPad saves your unfinished edits as you work and brings them back at the ne
 
 ## Requirements
 
-- **Linux, Windows 10 or 11, or a Mac with an Apple chip** (M1 or newer).
+- **Linux, Windows 10 or 11, or a Mac with an Apple chip** (M1 or newer) and macOS 14 or newer.
 - **Python 3.11 or newer.** On Windows, WeightPad.bat offers to install it. The Python from the Microsoft Store
   doesn't work for this.
 - **Memory:** 8 GB is enough for the smaller models below.
 - **Disk:** about 2 GB free for the installation (it uses about 1.4 GB), plus the models.
 
-WeightPad is developed on Linux. Windows and macOS are new: every change is tested on both automatically, but
-nobody has worked with it there for long. If something looks wrong, please
+WeightPad is developed on Linux. Windows is new: every change is tested on it automatically, but nobody has
+worked with it there for long. **The Mac version is a first try that hasn't run on a real Mac yet.** If something
+doesn't work, please
 [tell us](CONTRIBUTING.md#reporting-a-problem). AI agents can't connect on Windows yet.
 
 These are the recommended models. All have the Apache-2.0 licence and download without an account.
@@ -268,8 +273,8 @@ programs with their own connections (see [the note above](#let-an-ai-agent-help)
 ## Support WeightPad
 
 WeightPad is powered by donations. A friendly card says so at every start, and there is a heart button in
-the toolbar. No feature is locked, and WeightPad doesn't track whether you give. The donation page is
-coming soon.
+the toolbar. No feature is locked, and WeightPad doesn't track whether you give. You can
+[donate on Ko-fi](https://ko-fi.com/jahames1).
 
 ## More
 

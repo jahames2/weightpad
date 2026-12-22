@@ -632,7 +632,8 @@ class ChatPanel(QWidget):
             self._fit_header()
 
     def _fit_header(self):
-        """The most words that fit: all, then icons for the buttons, then no title and a shorter name for the box."""
+        """The most words that fit: all, then icons for the buttons, then no title and a shorter name for the box.
+        At worst the box has none: its tooltip still says what it does."""
         width = max(b.sizeHint().width() for b in (self.send_btn, self.stop_btn))
         for b in (self.send_btn, self.stop_btn):  # one takes the place of the other, so nothing may move
             b.setMinimumSize(width, self.input.height_for(1))  # as tall as the box beside it
@@ -641,7 +642,7 @@ class ChatPanel(QWidget):
         buttons = (self.sure_btn, self.settings_btn, self.export_btn, self.new_btn)
         comparing = self.compare.isChecked()
         for words, title, name in ((True, True, self.MARK), (False, True, self.MARK), (False, False, self.MARK),
-                                   (False, False, "Differences"), (False, False, "Marks")):
+                                   (False, False, "Differences"), (False, False, "Marks"), (False, False, "")):
             for b in buttons:
                 b.setText(b.full_text if words else "")
             self.title.setVisible(title or not comparing)

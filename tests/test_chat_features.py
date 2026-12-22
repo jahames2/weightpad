@@ -549,7 +549,7 @@ def test_starter_questions(panel):
     assert not panel.panes["edited"].bubbles()[-1].dots.isVisible()
 
 
-@pytest.mark.parametrize("scale, spread", [(1, 100), (1.25, 100), (1.5, 100), (2, 100), (1, 170), (1.5, 130)])
+@pytest.mark.parametrize("scale, spread", [(1, 100), (1.25, 100), (1.5, 100), (2, 100), (1, 170), (1.5, 130), (2, 180)])
 def test_nothing_is_cut_off_at_larger_text(qtbot, qapp, scale, spread):
     """Seen in 0.1: “Compare with original” was cut off, and the empty box had a scroll bar."""
     old = qapp.font()

@@ -73,7 +73,7 @@ package_command() {
 
 # Sets $python to a Python that can run WeightPad and make a virtual environment.
 find_python() {
-  local p version command intel= other="your system's package manager (the package is usually called"
+  local p version command intel='' other="your system's package manager (the package is usually called"
   python=
   for p in python3 python3.14 python3.13 python3.12 python3.11; do
     command -v "$p" >/dev/null && ! apples_own "$p" && new_enough "$p" || continue

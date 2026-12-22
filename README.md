@@ -21,8 +21,8 @@ the numbers in every table to zero, and it still answered "The capital of France
 
 ## Quick start
 
-**Windows and Mac:** On a Mac, first install Python from [python.org](https://www.python.org/downloads/). Then [download the .zip](https://github.com/jahames2/weightpad/archive/refs/heads/main.zip) and
-extract it. Then double-click **WeightPad.bat** on Windows, or **WeightPad.command** on a Mac.
+**Windows and Mac:** [download the .zip](https://github.com/jahames2/weightpad/archive/refs/heads/main.zip) and
+extract it. On a Mac, also install Python from [python.org](https://www.python.org/downloads/). Then double-click **WeightPad.bat** on Windows, or **WeightPad.command** on a Mac.
 
 **Linux:**
 

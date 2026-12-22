@@ -213,6 +213,7 @@ def build_actions(win):
             ("sweep", "How much can it take?", "chart", "Make one change stronger until the model struggles"),
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),
+            ("influence", "Which words mattered?", "highlight", "See which parts of your text the answer depended on"),
             ("blind", "Blind taste test", "blind", "Tell your edited model from the original without names"))]
     win.a_report = A("save_report", "Save a report…", win.save_report, "report", None,
                      "One file with your edits, what they changed and the results of your experiments", model)

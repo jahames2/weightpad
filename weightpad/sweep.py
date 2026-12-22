@@ -277,6 +277,11 @@ def _check_memory(store, edit: dict) -> None:
 
 def write_reply(store, prompt: str, reply_tokens: int, seed: int = 0, cancel=None) -> str:
     """What the model answers when it always picks its favourite next word, so luck plays no part."""
+    return write_tokens(store, [{"role": "user", "content": prompt}], reply_tokens, seed, cancel)[2]
+
+
+def write_tokens(store, messages: list[dict], reply_tokens: int, seed: int = 0, cancel=None):
+    """The same for a conversation: (the tokens it read, the tokens it wrote, the reply as text)."""
     from transformers import StoppingCriteria, StoppingCriteriaList
 
     tok, model = store.tokenizer, store.model
@@ -286,7 +291,7 @@ def write_reply(store, prompt: str, reply_tokens: int, seed: int = 0, cancel=Non
             check_cancel(cancel)
             return torch.zeros(input_ids.shape[0], dtype=torch.bool)
 
-    inputs, stops = encode_messages(tok, [{"role": "user", "content": prompt}])
+    inputs, stops = encode_messages(tok, messages)
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     kw = dict(inputs, max_new_tokens=reply_tokens, do_sample=False, temperature=None, top_p=None, top_k=None,
               pad_token_id=0 if pad is None else pad, stopping_criteria=StoppingCriteriaList([Stopper()]),
@@ -296,7 +301,11 @@ def write_reply(store, prompt: str, reply_tokens: int, seed: int = 0, cancel=Non
     with torch.random.fork_rng(devices=[]), torch.inference_mode():
         torch.manual_seed(seed)
         out = model.generate(**kw)
-    text = tok.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+    prompt, reply = out.split([inputs["input_ids"].shape[1], out.shape[1] - inputs["input_ids"].shape[1]], dim=1)
+    text = tok.decode(reply[0], skip_special_tokens=True)
     for stop in stops:
         text = text.split(stop)[0]
-    return text.strip()
+    text = text.strip()
+    while stops and reply.shape[1] > 1 and len(tok.decode(reply[0], skip_special_tokens=True).strip()) > len(text):
+        reply = reply[:, :-1]  # the text that ended the reply isn't part of it
+    return prompt, reply, text

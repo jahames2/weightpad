@@ -226,7 +226,7 @@ def test_stop_keeps_finished_points(view, edited, qtbot):
     assert edited.busy_kind is None
 
 
-@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "blind"])
+@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "influence", "blind"])
 def test_stop_while_timing(view, edited, qtbot, key):
     page, before = view.pages[key], state(edited)
     page.start_button.click()
@@ -236,7 +236,7 @@ def test_stop_while_timing(view, edited, qtbot, key):
     assert_same(edited, before)
 
 
-@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "blind"])
+@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "influence", "blind"])
 def test_stop_during_the_last_step_of_the_timing(view, edited, qtbot, monkeypatch, key):
     page, before, ran = view.pages[key], state(edited), []
     monkeypatch.setattr(page, "estimate", lambda job, _s: job.cancel() or 1.0)  # Stop, and then it still finishes

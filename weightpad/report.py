@@ -7,6 +7,7 @@
     changes   list of TensorDiff, from diff.diff_all(); measured here if it is missing
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
     lens      LensResult               health    HealthResult
+    influence InfluenceResult
     stale     names of the results that were measured before the latest edits
 
 `chat` is {"edited": [messages], "original": [messages]}. The file needs nothing else: pictures are inside it, and
@@ -23,7 +24,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, health, lens, sweep, system, theme
+from . import __version__, health, influence, lens, sweep, system, theme
 from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
@@ -34,6 +35,7 @@ from .edits import describe
 from .experiment_page import CONFUSION, score_text
 from .grid_view import friendly_name
 from .health_view import fill_health_chart, table_text
+from .influence_view import HEADS, NAMES, hint_text
 from .layers_view import fill_layers_chart
 from .preset_io import write_atomic
 from .scoring import confusion_change
@@ -103,7 +105,7 @@ def _content(store, results: dict, chat) -> list[tuple]:
     out += _edits(store.edits) + _changes(changed)
     stale = results.get("stale", ())
     for key, write in (("health", _health), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
-                       ("blind", _blind)):
+                       ("influence", _influence), ("blind", _blind)):
         if results.get(key) is not None:
             out += write(results[key], [("note", STALE)] if key in stale else [])
     if chat:
@@ -225,6 +227,25 @@ def _lens(result, notes) -> list[tuple]:
         if result.compared else ()) for r in result.rungs]
     return [*out, ("table", head, rows), ("small", "The best guess for the next word after every layer. The last one is "
                                                    "the model's own answer.")]
+
+
+def _influence(result, notes) -> list[tuple]:
+    parts = list(enumerate(result.parts))
+    if len(parts) > MOST_ROWS:  # the ones that mattered most, still in the order of the text
+        def weight(row):
+            return max((abs(s) for _role, side in result.sides if (s := side.share(row[0])) is not None and s == s),
+                       default=0.0)
+
+        parts = sorted(sorted(parts, key=weight, reverse=True)[:MOST_ROWS])
+    out = [("heading", "Which words mattered?"), *notes, ("text", influence.finding(result)),
+           ("table", ("Left out", "Part of", *(NAMES[role] for role, _side in result.sides)),
+            [(part.text, HEADS[part.where], *("broken" if side.broken else influence.share_text(side.share(i))
+                                              for _role, side in result.sides)) for i, part in parts])]
+    if len(result.parts) > MOST_ROWS:
+        out.append(("text", f"And {len(result.parts) - MOST_ROWS:,} more that mattered less."))
+    out += [("reply", f"{NAMES[role]}'s answer" + (" (its beginning)" if side.cut else ""), side.reply)
+            for role, side in result.sides]
+    return [*out, ("small", hint_text(result))]
 
 
 def _blind(test, notes) -> list[tuple]:

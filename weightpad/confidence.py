@@ -106,7 +106,7 @@ class Recorder:
             waiting.append(step)
             if step.end == step.start:
                 continue  # a part of a character: it goes with the rest
-            if word and not (_one_word(reply[step.start - 1], reply[step.start]) and len(word) < LONGEST):
+            if word and not (one_word(reply[step.start - 1], reply[step.start]) and len(word) < LONGEST):
                 out.append(_word(reply, word))
                 word = []
             word += waiting
@@ -116,7 +116,7 @@ class Recorder:
         return [w for w in out if w]
 
 
-def _one_word(a: str, b: str) -> bool:
+def one_word(a: str, b: str) -> bool:
     """Whether two neighbouring characters belong to the same word."""
     if unicodedata.category(b)[0] == "M" or JOINER in (a, b):  # an accent, or a sign made of several
         return True

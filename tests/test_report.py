@@ -14,6 +14,7 @@ from weightpad import report, theme
 from weightpad.blind_test import FIRST, BlindTest, Round
 from weightpad.health import Change, HealthResult, TableCheck
 from weightpad.importance import layer_importance
+from weightpad.influence import InfluenceResult, Part, Side
 from weightpad.lens import Guess, LensResult, Rung
 from weightpad.report import build_markdown, build_report, private, save_report
 from weightpad.sweep import sweep
@@ -52,6 +53,9 @@ def results(qapp, chat_store):
            "layers": layer_importance(chat_store, texts=TEXTS), "lens": LensResult(NASTY, "chat", LADDER),
            "health": HealthResult(NASTY, NASTY, tables=[TableCheck(NASTY, [2, 2], 4, nan=1), TableCheck(UP, [2, 2], 4)],
                                   changes=[Change(0, UP, 4, 2, 0.01, 1.0), Change(1, DOWN, 4, 4, broken=True)]),
+           "influence": InfluenceResult(NASTY, "Who?", "sentences",
+                                        [Part("instructions", 0, 3, NASTY), Part("question", 0, 4, "Who?")],
+                                        Side(NASTY, drops=[1.8, -0.4]), Side("", cut=True, drops=[0.0, float("nan")])),
            "blind": BlindTest(0, [Round(NASTY, NASTY, "", True, FIRST)]), "stale": ["layers"]}
     chat_store.model_id = str(Path.home() / "secret-folder" / "my-model")
     return out
@@ -77,6 +81,7 @@ def test_web_page(chat_store, results):
                   "Watch the answer form", "After layer", "They part ways here", "a · 50%",
                   "your edited model breaks down", "This model is broken. 1 of its 8 numbers",
                   "1 of 4 numbers broken (NaN)", "10%",
+                  "Which words mattered?", "83%", "−49%", "Edited model's answer (its beginning)",
                   "1 of 1 right", "Chat with the edited model", "(the model wrote nothing)"):
         assert words in page.text, words
     assert "hidden" not in page.text and "secret-folder" not in text and str(Path.home()) not in text

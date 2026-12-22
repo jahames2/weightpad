@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTES, NOTE_SIZE = 9, 30_000  # GitHub shows ten notes for a step, of a limited length
+NOTES, NOTE_SIZE = 9, 3_000  # GitHub shows ten notes for a step, and cuts each off at 4 KB
 
 
 def run(file: Path) -> tuple[Path, int, str]:
@@ -33,8 +33,8 @@ def run(file: Path) -> tuple[Path, int, str]:
 
 def short(file: Path, code: int, output: str) -> str:
     """What matters of a failing file: where each test failed, and how."""
-    lines = [x for x in output.splitlines() if re.match(r"E  |>  |_{3,} |FAILED|ERROR|\S+\.py:\d+: |Fatal|\d+ failed", x)]
-    return f"=== {file.name} (exit code {code})\n" + "\n".join(x[:300] for x in lines or output.splitlines()[-40:])
+    lines = [x for x in output.splitlines() if re.match(r"E  |>  |_{3,} |\S+\.py:\d+: |Fatal|\d+ failed", x)]
+    return f"=== {file.name} (exit code {code})\n" + "\n".join(x[:160] for x in lines or output.splitlines()[-40:])
 
 
 def main() -> int:

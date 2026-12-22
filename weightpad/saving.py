@@ -17,12 +17,12 @@ import json
 import os
 import re
 import stat
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 try:
     import fcntl
-except ImportError:  # Windows: no locks, so what a killed save left behind stays where it is
+except ImportError:  # Windows: see _claim_on_windows()
     fcntl = None
 
 WEIGHTS = re.compile(r"(model|pytorch_model)(-\d{5}-of-\d{5})?\.(safetensors|bin)")
@@ -196,7 +196,7 @@ def _claim(path: Path):
     """Hold a lock on a folder or file while working on it. Yields whether that worked: it doesn't when
     another save has it, or when it is a link or gone. The lock ends with the program, however that ends."""
     if fcntl is None:
-        yield False
+        yield from _claim_on_windows(path)
         return
     fd = None
     try:
@@ -210,6 +210,24 @@ def _claim(path: Path):
     finally:
         if fd is not None:
             os.close(fd)
+
+
+def _claim_on_windows(path: Path):
+    """There a folder can't be locked. Instead a small file next to it says that it is taken. Only one program can
+    make that file, and Windows deletes it when the program ends, even if it is killed."""
+    note, fd = path.with_name(path.name + ".busy"), None
+    if path.exists() and not path.is_symlink():
+        try:
+            fd = os.open(note, os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_TEMPORARY", 0))
+        except OSError:
+            pass  # somebody has it, or this folder can't be written to
+    try:
+        yield fd is not None
+    finally:
+        if fd is not None:
+            os.close(fd)
+            with suppress(OSError):
+                note.unlink()  # already gone on Windows
 
 
 def _hidden(target: Path, what: str) -> list[Path]:
@@ -280,7 +298,8 @@ def partial_file(target: Path):
     if fcntl is None:  # Windows can't move an open file
         os.close(fd)
         try:
-            yield path
+            with _claim(path):
+                yield path
         finally:
             path.unlink(missing_ok=True)
         return

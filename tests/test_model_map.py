@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
 import math
+import sys
 
 import pytest
 
@@ -295,6 +296,7 @@ def test_the_tooltip_stays_where_it_can_be_seen(show, qtbot):
 
 
 # ---------------------------------------------------------------------- in the window
+@pytest.mark.skipif(sys.platform == "win32", reason="measured with the fonts of Linux")
 def test_no_sideways_scrolling_in_a_narrow_window(show, qapp):
     names = llama(24)
     names += [f"model.layers.{i}.self_attn.{k}_proj.bias" for i in range(24) for k in "qkv"]

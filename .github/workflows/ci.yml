@@ -118,7 +118,7 @@ jobs:
       - name: Unpack it in a folder with awkward characters
         run: |
           mkdir -p "$RUNNER_TEMP/a folder (1) & more"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/a folder (1) & more"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder (1) & more"
       - name: Set up from nothing, then start it again without setting up
         shell: pwsh
         run: |
@@ -175,7 +175,7 @@ jobs:
       - name: Set up from nothing and start it, with the old Bash that Macs come with
         run: |
           mkdir -p "$RUNNER_TEMP/a folder with spaces"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/a folder with spaces"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder with spaces"
           cd "$RUNNER_TEMP/a folder with spaces"
           ./WeightPad.command >"$RUNNER_TEMP/log" 2>&1 &
           started=$!
@@ -267,7 +267,7 @@ jobs:
       - name: Set up from nothing, in a folder with spaces, and add the menu entry
         run: |
           mkdir -p "$RUNNER_TEMP/home" "$RUNNER_TEMP/a folder with spaces"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/a folder with spaces"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder with spaces"
           cd "$RUNNER_TEMP/a folder with spaces"
           HOME="$RUNNER_TEMP/home" ./run.sh --install-desktop
           desktop-file-validate "$RUNNER_TEMP/home/.local/share/applications/weightpad.desktop"

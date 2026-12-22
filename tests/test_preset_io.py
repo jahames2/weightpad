@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import sys
 
 import pytest
 
@@ -93,6 +94,7 @@ def test_user_preset_dir_no_create(monkeypatch, tmp_path):
     assert not d.exists()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="test_system.py checks the others")
 def test_user_preset_dir_default_home(monkeypatch, tmp_path):
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     monkeypatch.setattr(preset_io.Path, "home", classmethod(lambda cls: tmp_path))
@@ -185,6 +187,7 @@ def test_shipped_examples_all_open():
     assert len(preset_io.example_presets()) == len(list(preset_io.EXAMPLES_DIR.glob("*.json"))) >= 4
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has other permissions")
 @pytest.mark.parametrize("mode", [0o600, 0o644, 0o400])
 def test_replacing_a_file_keeps_its_permissions(tmp_path, mode):
     path = write_preset(tmp_path / "p", make_preset("old", []))

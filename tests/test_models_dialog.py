@@ -133,6 +133,7 @@ def test_one_remembered_model_survives_a_restart(dialog, isolated):  # noqa: F81
 
 
 # ------------------------------------------------------------- names are not HTML
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names")
 def test_names_are_shown_as_text_not_as_html(dialog, isolated, quiet):  # noqa: F811
     make_folder(models.library_dir(create=True), "<b>bold & <img src=x>")
     d = dialog()
@@ -146,6 +147,7 @@ def test_names_are_shown_as_text_not_as_html(dialog, isolated, quiet):  # noqa: 
     assert all(lb.textFormat() == Qt.PlainText for lb in (d.add_error, d.machine, d.foot_note))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names")
 def test_how_to_use_escapes_the_path():
     path = Path("/home/me/<b>x</b> & \"y\"")
     for fmt in ("gguf", "folder"):
@@ -252,6 +254,7 @@ def test_download_that_cannot_start_says_so(qtbot, dialog, monkeypatch):
 
 
 @pytest.mark.parametrize("script", ["kill -9 $$", "exit 3", "echo '[1, 2]'", "echo 'not json'; exit 0"])
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell script")
 def test_download_that_dies_says_so(qtbot, dialog, child, script):
     child(script)
     d = dialog()

@@ -28,6 +28,7 @@ from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
 from .charts import BarChart, Chart, LineChart
+from .confidence import percent
 from .diff import diff_all
 from .edits import describe
 from .experiment_page import CONFUSION, score_text
@@ -188,7 +189,7 @@ def _layers(result, notes) -> list[tuple]:
 
 def _lens(result, notes) -> list[tuple]:
     def cell(guesses):
-        return f"{guesses[0].word} · {lens.percent(guesses[0].chance)}" if guesses else "broken"
+        return f"{guesses[0].word} · {percent(guesses[0].chance)}" if guesses else "broken"
 
     how = "Answering" if result.mode == lens.CHAT else "Going on after"
     out = [("heading", "Watch the answer form"), *notes, ("text", f"{how} “{result.prompt}”"),

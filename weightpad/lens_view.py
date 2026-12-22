@@ -10,8 +10,9 @@ from PySide6.QtWidgets import QPlainTextEdit
 from . import theme
 from .center_tabs import ChartCard
 from .charts import BROKEN, BROKEN_LONG, MIN_WIDTH, PAD, Chart, _cross, _dashes, _text
+from .confidence import percent
 from .experiment_page import ChipRow, ExperimentPage, text_label
-from .lens import CHAT, TEXT, Guess, LensResult, estimate_seconds, finding, percent, unsupported, watch
+from .lens import CHAT, TEXT, Guess, LensResult, estimate_seconds, finding, unsupported, watch
 from .model_store import layer_of
 from .scoring import AnalysisError, cant_score
 

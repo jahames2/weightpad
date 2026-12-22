@@ -205,12 +205,6 @@ def _namer(store, before: str):
 
 
 # ------------------------------------------------------------------------------- words
-def percent(chance: float) -> str:
-    if chance >= 0.995:
-        return "over 99%"
-    return "under 1%" if chance < 0.01 else f"{100 * chance:.0f}%"
-
-
 def quoted(guesses: list[Guess]) -> str:
     """The best guess inside a sentence."""
     if not guesses:

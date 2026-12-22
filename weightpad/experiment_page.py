@@ -209,11 +209,11 @@ class ReplyPair(QWidget):
             self._lay.addWidget(c, 1)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(self.fontMetrics().averageCharWidth() * 20, super().minimumSizeHint().height())
+        return QSize(round(theme.letter_width(self.fontMetrics()) * 20), super().minimumSizeHint().height())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        narrow = event.size().width() < self.fontMetrics().averageCharWidth() * 56
+        narrow = event.size().width() < theme.letter_width(self.fontMetrics()) * 56
         self._lay.setDirection(QBoxLayout.TopToBottom if narrow else QBoxLayout.LeftToRight)
 
 

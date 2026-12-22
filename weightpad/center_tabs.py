@@ -17,6 +17,7 @@ import time
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QStackedWidget, QTabBar, QTabWidget, QVBoxLayout, QWidget
+from shiboken6 import isValid
 
 from . import icons, theme
 from .grid_view import GridPanel
@@ -112,7 +113,8 @@ class Measurement(QObject):
             self._work()
             if self._state == self.MEASURING:
                 return
-        self.changed.emit()
+        if isValid(self):  # its window may have been closed and cleaned up during the work
+            self.changed.emit()
 
     def _store_busy_changed(self):
         self._busy_moved.emit()

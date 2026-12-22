@@ -247,7 +247,7 @@ class ChangesTable(QTableView):
         """Every figure gets the width it needs. In a narrow window, those that can be missed are hidden."""
         self.verticalHeader().setDefaultSectionSize(self.itemDelegate().sizeHint(self._option(), self._any()).height()
                                                     if self.changes.rows else 40)
-        room = self.viewport().width() - self.NAME_LETTERS * self.fontMetrics().averageCharWidth()
+        room = self.viewport().width() - round(self.NAME_LETTERS * theme.letter_width(self.fontMetrics()))
         for column in (SIZE, COUNT, SHARE, LARGEST):
             self.setColumnHidden(column, False)  # a hidden one doesn't say how much room it needs
             width = max(self.sizeHintForColumn(column), self.horizontalHeader().sectionSizeHint(column))

@@ -5,6 +5,7 @@ open a window is told why."""
 import ast
 import importlib.metadata
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -129,6 +130,29 @@ def test_missing_qt_libraries_name_the_packages(monkeypatch, tool, command):
     monkeypatch.setattr(start.shutil, "which", lambda name: name if name == tool else None)
     text = start.startup_problem({"DISPLAY": ":0"})
     assert f"    {command}\n" in text and "libxcb-cursor.so.0" in text
+
+
+@pytest.mark.skipif(not shutil.which("readelf"), reason="readelf isn't installed")
+def test_every_library_qt_asks_for_is_checked():
+    """A new version of Qt may need another one, and without it people only see a crash."""
+    import PySide6
+
+    qt = Path(PySide6.__file__).parent / "Qt"
+    ours = {f.name for f in (qt / "lib").iterdir()}
+    base = re.compile(r"(ld-linux.*|lib(c|m|dl|rt|pthread|stdc\+\+|gcc_s|z|zstd|resolv|GLX|OpenGL)\.so.*)")
+    # these come with the packages that are named already
+    along = {"libX11.so.6": "libGL.so.1", "libX11-xcb.so.1": "libEGL.so.1", "libxcb.so.1": "libxcb-cursor.so.0",
+             "libxcb-randr.so.0": "libEGL.so.1", "libxcb-render.so.0": "libxcb-cursor.so.0",
+             "libxcb-shm.so.0": "libxcb-image.so.0", "libxcb-sync.so.1": "libEGL.so.1",
+             "libxcb-xfixes.so.0": "libEGL.so.1", "libxcb-xkb.so.1": "libxkbcommon-x11.so.0",
+             "libxcb-util.so.1": "libxcb-image.so.0",
+             "libfreetype.so.6": "libfontconfig.so.1", "libbrotlidec.so.1": "libfontconfig.so.1",
+             "libbrotlicommon.so.1": "libfontconfig.so.1"}
+    for file in [*(qt / "lib" / f"libQt6{n}.so.6" for n in ("Core", "Gui", "Widgets", "Network", "XcbQpa")),
+                 qt / "plugins/platforms/libqxcb.so"]:
+        out = subprocess.run(["readelf", "-d", str(file)], check=True, capture_output=True, text=True).stdout
+        for lib in set(re.findall(r"NEEDED.*\[(.+)\]", out)) - ours:
+            assert base.fullmatch(lib) or along.get(lib, lib) in {**start.ALWAYS, **start.X11}, (file.name, lib)
 
 
 def test_unknown_distribution_still_gets_the_library_names(monkeypatch):

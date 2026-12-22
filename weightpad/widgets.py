@@ -3,6 +3,9 @@
 """Small shared widgets: toasts, cards over the window, error dialogs, tree badges."""
 from __future__ import annotations
 
+import html
+
+from PySide6 import QtGui
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QIcon, QKeySequence, QPainter
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLayout,
@@ -459,7 +462,8 @@ class ElidedLabel(QLabel):
 
     def setText(self, text):
         self._full = text
-        self.setToolTip(text)
+        # a name from an agent or a file must not be shown as formatted text
+        self.setToolTip(f"<span>{html.escape(text)}</span>" if QtGui.Qt.mightBeRichText(text) else text)
         self._elide()
 
     def full_text(self):

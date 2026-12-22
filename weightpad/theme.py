@@ -147,7 +147,13 @@ def mono_font(point_size: float | None = None) -> QFont:
 
 def chars(n: float) -> int:
     """The width of about `n` letters of ordinary text, so that layouts grow with the user's font size."""
-    return round(n * QFontMetrics(QGuiApplication.font()).averageCharWidth())
+    return round(n * letter_width(QFontMetrics(QGuiApplication.font())))
+
+
+def letter_width(metrics: QFontMetrics) -> float:
+    """The width of a letter with some room to spare. averageCharWidth() is what the font says about itself, and
+    fonts count differently: DejaVu Sans claims to be narrower than Noto Sans, but its text is wider."""
+    return metrics.horizontalAdvance("abcdefghijklmnopqrstuvwxyz") / 26 * 1.1
 
 
 def line_height() -> int:

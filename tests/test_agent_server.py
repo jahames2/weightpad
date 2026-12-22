@@ -264,7 +264,8 @@ def test_a_name_cant_dress_up(raw, agents, qtbot):
     assert all(label.textFormat() == Qt.PlainText for label in q.findChildren(QLabel) if label.text())
     QTest.mouseClick(q.yes, Qt.LeftButton)
     r.receive()
-    assert "calls itself" in agents.banner.title.text() and agents.banner.title.textFormat() == Qt.PlainText
+    assert "calls itself" in agents.banner.title.full_text() and agents.banner.title.textFormat() == Qt.PlainText
+    assert "<img" not in agents.banner.title.toolTip()
 
 
 @pytest.mark.parametrize("given, shown", [

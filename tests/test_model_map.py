@@ -178,6 +178,20 @@ def test_what_the_other_tab_measured_is_not_measured_again(store, names, qtbot, 
     assert "1 of" in m.sentence.text()
 
 
+def test_a_window_cleaned_up_during_the_work_is_no_error(store):
+    import shiboken6
+
+    m = Measurement(store)
+
+    def steps():
+        yield
+        shiboken6.delete(m)
+        return "done"
+    m._key, m._steps, m._state = (store.revision, "x"), steps(), m.MEASURING
+    m._timer.stop = lambda: None
+    m._tick()
+
+
 # -------------------------------------------------------------------------- importance
 def test_importance(show, store, names, qtbot):
     v = show(store)

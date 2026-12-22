@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from test_scoring import tiny
 from test_sweep import DOWN, UP, assert_same, state
 
-from weightpad import blind_view, experiment_page, layers_view, sweep_view, theme
+from weightpad import blind_view, experiment_page, layers_view, models, sweep_view, theme
 from weightpad.blind_test import FIRST, SECOND
 from weightpad.edits import EditError
 from weightpad.experiment_page import duration_text, fingerprint
@@ -19,6 +19,11 @@ from weightpad.sweep import DEFAULT_VALUES, at_strength, write_reply
 from weightpad.sweep_view import parse_values
 
 EDIT = {"op": "noise", "targets": [UP, DOWN], "strength": 3.0, "seed": 3}
+
+
+@pytest.fixture(autouse=True)
+def enough_memory(monkeypatch):
+    monkeypatch.setattr(models, "meminfo", lambda: (16 << 30, 8 << 30))  # not whatever this computer has free now
 
 
 @pytest.fixture

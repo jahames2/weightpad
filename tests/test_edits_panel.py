@@ -186,7 +186,8 @@ def test_undo_elsewhere_keeps_selection_and_scroll_position(win):
     view.verticalScrollBar().setValue(300)
     view.select_rows([8, 9], 9)
     at = view.verticalScrollBar().value()
-    other = view.indexAt(QPoint(20, 20)).row() + 1  # a row that is in full view
+    first = view.indexAt(QPoint(20, 20)).row() + 1  # the first row that is in full view
+    other = next(r for r in range(first, first + 3) if r not in (8, 9))
     win.edits_dock.toggle([other])
     assert view.verticalScrollBar().value() == at and view.rows() == [other]
     view.select_rows([8, 9], 9)

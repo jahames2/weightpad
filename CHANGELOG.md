@@ -79,7 +79,8 @@ And in the window:
 - `run.sh` repairs an installation that was interrupted, moved or made by an older Python, and installs the
   exact library versions WeightPad was tested with.
 - `./run.sh --install-desktop` adds WeightPad to your app menu.
-- If a system library is missing, WeightPad names the package to install.
+- If a system library is missing, WeightPad names the package to install. This covers every library its window
+  needs.
 
 ### Changed
 - WeightPad is now powered by donations, and a card says so at every start. Version 0.1.0 promised no pop-ups

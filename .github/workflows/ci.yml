@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [windows-latest, macos-latest]
+        system: [windows-latest, macos-15]
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"  # for the tests' own files; test_system.py checks that the app never needs it
@@ -169,7 +169,7 @@ jobs:
 
   mac-start:
     name: WeightPad.command on a Mac
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7

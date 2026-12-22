@@ -146,6 +146,14 @@ def test_later_runs_install_nothing_and_say_nothing(project):
     assert (r.returncode, r.stderr, project.log.read_text()) == (0, "", "")
 
 
+def test_an_agent_app_never_starts_a_download(project):
+    r = project.run("mcp")
+    assert r.returncode == 1 and f"Run {project.dir}/run.sh once" in r.stderr
+    assert not r.stdout and not project.log.read_text() and not (project.dir / ".venv").exists()
+    project.starts()
+    assert project.starts("mcp") == []
+
+
 def test_checking_does_not_import_the_big_packages(project):
     project.starts()
     for name in PACKAGES:

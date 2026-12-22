@@ -2,6 +2,17 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.2.1 — 2026-12-22
+
+- A plugin for Claude Code: open a model, then tell Claude what to do with it. It finds WeightPad by itself,
+  teaches Claude how to run careful experiments, and helps with what is missing. See
+  [the README](README.md#let-an-ai-agent-help).
+- An agent app that starts WeightPad's connection before WeightPad is set up no longer begins a large download
+  without a word. It is told what to do instead.
+- If a system library is missing, WeightPad names the package to install. This now covers every library its
+  window needs.
+- Replies side by side have enough room with wider fonts, such as Ubuntu's.
+
 ## 0.2.0 — 2026-12-22
 
 ### Your work is safer
@@ -79,8 +90,7 @@ And in the window:
 - `run.sh` repairs an installation that was interrupted, moved or made by an older Python, and installs the
   exact library versions WeightPad was tested with.
 - `./run.sh --install-desktop` adds WeightPad to your app menu.
-- If a system library is missing, WeightPad names the package to install. This covers every library its window
-  needs.
+- If a system library is missing, WeightPad names the package to install.
 
 ### Changed
 - WeightPad is now powered by donations, and a card says so at every start. Version 0.1.0 promised no pop-ups

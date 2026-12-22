@@ -162,7 +162,20 @@ files, discarding unsaved edits and undoing your own steps still need your OK.
 > service, and such an agent sends that service whatever it reads in WeightPad: names of models and
 > presets, numbers, your edits and the model's replies to it.
 
-**Set it up**
+**Set it up with Claude Code**
+
+1. Start WeightPad once with `./run.sh`.
+2. Add the plugin. It brings the connection, and guides that teach Claude how to work in WeightPad:
+
+   ```bash
+   claude plugin marketplace add jahames2/weightpad && claude plugin install weightpad@weightpad
+   ```
+
+3. Start Claude Code and say: *Set up WeightPad.* It finds out what is still missing and helps you with it.
+4. Tell it what to do, such as *Show me around this model*, *Which layers matter most?* or *Make it ramble a
+   bit*. WeightPad then asks you whether it may connect.
+
+**Set it up with another app, or by hand**
 
 1. Start WeightPad once with `./run.sh`. Then install the extra package, in the project folder:
 
@@ -172,11 +185,11 @@ files, discarding unsaved edits and undoing your own steps still need your OK.
 
 2. In WeightPad, choose **Tools → Agents…** and turn on **Let agents connect**.
 3. Connect your agent app. The **Set up an agent app** tab has the text for each app, ready to copy with
-   the right path. For Claude Code and Codex it is one command:
+   the right path. For Codex, and Claude Code without the plugin, it is one command:
 
    ```bash
-   claude mcp add --scope user weightpad -- /path/to/weightpad/run.sh mcp
    codex mcp add weightpad -- /path/to/weightpad/run.sh mcp
+   claude mcp add --scope user weightpad -- /path/to/weightpad/run.sh mcp
    ```
 
    Claude Desktop, Cursor and LM Studio use this text in their settings file:

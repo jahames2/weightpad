@@ -72,6 +72,30 @@ PROMPTS = {  # name: (title, what it does, the text)
 }
 
 
+# ------------------------------------------------------------------- where WeightPad is
+def command_file(env=os.environ) -> Path:
+    """The command that starts this program, one argument per line. The Claude plugin reads it (plugins/weightpad), so
+    that nobody has to type where they put WeightPad."""
+    base = env.get("XDG_DATA_HOME", "")
+    return (Path(base) if os.path.isabs(base) else Path.home() / ".local" / "share") / "weightpad" / "agent-command"
+
+
+def remember_command(command: list[str]) -> None:
+    """Called at every start, because the folder may have moved. Failing is no reason to bother anyone."""
+    text = "".join(f"{part}\n" for part in command)
+    if text.count("\n") != len(command):  # a folder with a line break in its name
+        return
+    try:
+        file = command_file()
+        if not file.is_file() or file.read_text(encoding="utf-8") != text:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            new = file.with_name(f".{file.name}.{os.getpid()}")
+            new.write_text(text, encoding="utf-8")
+            os.replace(new, file)
+    except (OSError, UnicodeError):
+        pass
+
+
 # ---------------------------------------------------------------- the private folder
 class UnsafeFolder(OSError):
     """The folder or a file in it could be reached by someone else. The message is a plain sentence."""
@@ -378,6 +402,10 @@ def main() -> int:
         print("WeightPad's agent support isn't installed. Install it with:\n\n"
               f"    {install_command()}\n\nthen start the agent app again.", file=sys.stderr)
         return 1
+    if "--check" in sys.argv[2:]:
+        ready = window_open()
+        print("Everything is ready: WeightPad is open and lets agents connect." if ready else NOT_OPEN)
+        return 0 if ready else 2
     import asyncio
 
     try:
@@ -385,6 +413,19 @@ def main() -> int:
     except KeyboardInterrupt:
         pass
     return 0
+
+
+def window_open() -> bool:
+    """Whether a window is there that lets agents connect. It doesn't ask the user anything."""
+    try:
+        folder = runtime_dir()
+        check_private(folder)
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(2)
+            s.connect(str(folder / SOCKET_NAME))
+        return True
+    except OSError:
+        return False
 
 
 def install_command() -> str:

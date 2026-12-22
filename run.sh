@@ -242,6 +242,10 @@ case ${1-} in
   -h | --help) show_help; exit ;;
   --remove-desktop) remove_desktop; exit ;;
 esac
+if [ "${1-}" = mcp ] && ! ready; then   # an agent app starts this unseen: never download anything there
+  say "WeightPad isn't set up yet. Run $here/run.sh once, then start the agent app again."
+  exit 1
+fi
 ready || setup
 if [ "${1-}" = --install-desktop ]; then
   install_desktop

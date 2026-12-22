@@ -1,0 +1,14 @@
+{
+  "name": "weightpad",
+  "displayName": "WeightPad",
+  "version": "0.2.1",
+  "description": "Tell Claude what to do with the AI model you have open in WeightPad: explore it, edit its numbers, measure the result and undo.",
+  "author": {
+    "name": "jahames",
+    "url": "https://github.com/jahames2"
+  },
+  "homepage": "https://github.com/jahames2/weightpad",
+  "repository": "https://github.com/jahames2/weightpad",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["llm", "weights", "interpretability", "local-models", "mcp"]
+}

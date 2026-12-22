@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "weightpad": {
+      "command": "sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/weightpad-mcp"]
+    }
+  }
+}

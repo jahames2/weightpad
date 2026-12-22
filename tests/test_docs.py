@@ -36,7 +36,7 @@ def test_the_readme_has_the_recommended_models_with_their_real_figures():
 def test_the_readme_sets_up_agents_like_the_app_does():
     assert f"python -m pip install '{INSTALL}'" in README
     texts = {app: text for app, _how, text in setup_texts(["/path/to/weightpad/run.sh", "mcp"])}
-    assert texts["Claude Code"] in README and texts["Codex"] in README
+    assert texts["Claude Code"] in README and texts["Claude Code, without the plugin"] in README and texts["Codex"] in README
     block = re.search(r"```json\n(.*?)```", README, re.S).group(1)
     for app in ("Claude Desktop", "Cursor", "LM Studio"):
         assert json.loads(block) == json.loads(texts[app])

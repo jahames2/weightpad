@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, Q
                                QVBoxLayout, QWidget)
 
 from . import __version__, actions, help_dialogs, icons, memory, theme
-from .agents_dialog import AgentsController
+from .agent_bridge import remember_command
+from .agents_dialog import AgentsController, launch_command
 from .center_tabs import CenterTabs, NumbersView
 from .chat import ChatPanel
 from .diff_view import DiffView
@@ -600,6 +601,7 @@ def main():
     app.setWindowIcon(ic if not ic.isNull() else QIcon.fromTheme("weightpad"))
     w = MainWindow()
     w.show()
+    remember_command(launch_command())
     sys.exit(app.exec())
 
 

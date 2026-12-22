@@ -42,6 +42,9 @@ CANNOT = ("Connect without your OK: it has to ask every time",
           "Run programs or code")
 
 
+PLUGIN = "claude plugin marketplace add jahames2/weightpad && claude plugin install weightpad@weightpad"
+
+
 # --------------------------------------------------------------------------- setup texts
 def launch_command() -> list[str]:
     """How an agent app starts `weightpad mcp` on this computer, with full paths: it may start in any folder."""
@@ -62,7 +65,9 @@ def setup_texts(command: list[str]) -> list[tuple[str, str, str]]:
     servers = f'{{\n  "mcpServers": {{\n    "weightpad": {{\n{parts}\n    }}\n  }}\n}}'
     merge = "If the file already lists other servers, add only the “weightpad” part next to them."
     return [
-        ("Claude Code", "Run this once in a terminal. It works in every project after that.",
+        ("Claude Code", "Run this once in a terminal. It adds the WeightPad plugin: this connection, and guides that "
+         "teach Claude how to work here. Then start Claude Code again.", PLUGIN),
+        ("Claude Code, without the plugin", "Run this once in a terminal. It works in every project after that.",
          f"claude mcp add --scope user weightpad -- {line}"),
         ("Codex", "Run this once in a terminal.", f"codex mcp add weightpad -- {line}"),
         ("Claude Desktop", "Open Settings → Developer → Edit Config, put this in the file, save it and restart Claude. "

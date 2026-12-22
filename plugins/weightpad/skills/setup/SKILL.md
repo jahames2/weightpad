@@ -1,0 +1,39 @@
+---
+name: setup
+description: Get WeightPad connected to Claude. Use when the user wants to install or set up WeightPad, when the WeightPad tools are missing or its MCP server failed, or when a tool says that WeightPad can't be reached.
+---
+
+# Connecting WeightPad
+
+Find out what is missing, then help with that step only. This check changes nothing:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/weightpad-mcp" --check
+```
+
+| It says | What to do |
+| :- | :- |
+| Everything is ready | If you have the WeightPad tools, call `status`. If not, reconnect (below). |
+| WeightPad wasn't found | If the user has it, ask them to open it once: that is how the plugin learns where it is. If not, see *Installing* below. |
+| WeightPad isn't set up yet | Ask the user to run the command it names, once, in their own terminal. |
+| Agent support isn't installed | Show the user the command it gives, say that it adds a small package to WeightPad's own folder, and run it if they agree. Then reconnect. |
+| WeightPad can't be reached | Ask the user to open WeightPad, choose **Tools → Agents…** and turn on **Let agents connect**. No need to reconnect: just try again. |
+
+**Reconnect:** ask the user to type `/mcp`, choose the WeightPad server and reconnect it. You can't do that for them.
+
+## Installing
+
+WeightPad needs Linux with Python 3.11 or newer. It downloads about 350 MB and uses about 1.4 GB of disk space, all in its own folder. Ask before you install it, and ask where it should go. Then:
+
+```bash
+git clone https://github.com/jahames2/weightpad.git
+cd weightpad
+./run.sh --install-desktop
+```
+
+Afterwards the user starts WeightPad from their app menu. In it they pick a model to download, and turn on **Tools → Agents… → Let agents connect**. Run the check again to see what is left.
+
+## Leave to the user
+
+- Turning on agent access, and answering WeightPad's questions, are the user's to do. Never click those for them or change WeightPad's settings files.
+- Don't use `sudo`. If a system package is missing, WeightPad names the command, and the user runs it.

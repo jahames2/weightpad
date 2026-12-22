@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 jahames
+#
+# Finds WeightPad on this computer and starts its connection for agents (`weightpad mcp`).
+# With --check it only says in plain words what is missing. It never installs or changes anything.
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+check=
+[ "${1-}" != --check ] || check=--check
+
+# WeightPad writes down how to start it each time it opens: one argument per line.
+set --
+if [ -f "$data/weightpad/agent-command" ]; then
+  while IFS= read -r part; do set -- "$@" "$part"; done <"$data/weightpad/agent-command"
+fi
+
+if [ $# -eq 0 ] || [ ! -x "$1" ]; then   # never opened since then, or its folder has moved
+  runner=$(sed -n 's/^# Added by WeightPad: //p' "$data/applications/weightpad.desktop" 2>/dev/null | head -n 1)
+  if [ -n "$runner" ] && [ -x "$runner" ]; then
+    set -- "$runner" mcp
+  elif command -v weightpad >/dev/null 2>&1; then
+    set -- weightpad mcp
+  else
+    echo "WeightPad wasn't found on this computer. Install it from https://github.com/jahames2/weightpad and open it" \
+      "once. If it is installed already, or its folder has moved, just open it once." >&2
+    exit 1
+  fi
+fi
+exec "$@" $check

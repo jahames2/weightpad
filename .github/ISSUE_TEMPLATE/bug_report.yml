@@ -19,7 +19,7 @@ body:
     attributes:
       label: WeightPad version
       description: You find it under Help → About WeightPad.
-      placeholder: "0.2.0"
+      placeholder: "0.2.1"
     validations:
       required: true
   - type: input

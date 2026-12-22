@@ -82,8 +82,8 @@ def test_text_that_cannot_be_used(page, qtbot):
 def test_the_whole_ladder_can_be_reached(page, qtbot):
     page.result = made_up()
     page._finish()
-    qtbot.wait(20)
     ladder, bar = page.ladder, page.scroll.verticalScrollBar()
+    qtbot.waitUntil(lambda: ladder.height() >= ladder._geometry().bottom and bar.maximum() > 0)
     g = ladder._geometry()
     assert ladder.height() >= g.bottom and g.right <= ladder.width() and bar.maximum() > 0
     assert g.ys[8] - g.ys[7] > g.ys[7] - g.ys[6] and g.ys[7] < g.band < g.ys[8]  # room for the words
@@ -98,8 +98,8 @@ def test_the_whole_ladder_can_be_reached(page, qtbot):
     font = ladder.font()
     font.setPointSizeF(font.pointSizeF() * 1.6)
     ladder.setFont(font)
-    qtbot.wait(20)
-    assert ladder._geometry().bottom > g.bottom and ladder.height() >= ladder._geometry().bottom
+    assert ladder._geometry().bottom > g.bottom
+    qtbot.waitUntil(lambda: ladder.height() >= ladder._geometry().bottom)  # the layouts around it take a few rounds
 
 
 def test_painting(qapp):

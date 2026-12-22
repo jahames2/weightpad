@@ -73,6 +73,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tools/check_models.py  # downloads ab
 ### On GitHub
 
 Every pull request runs the tests with Python 3.11 to 3.14 (`.github/workflows/ci.yml`).
+Tests on a Mac are separate (`mac.yml`), because GitHub often has no Mac free: a run where no job got a Mac says
+nothing about your change.
 
 ## Where things are
 
@@ -82,9 +84,9 @@ Every pull request runs the tests with Python 3.11 to 3.14 (`.github/workflows/c
 | `weightpad/model_store.py`, `edits.py`, `history.py` | The open model, the edits, and exact undo |
 | `weightpad/lease.py`, `jobs.py` | One job at a time on a model, and work in the background |
 | `weightpad/grid_view.py`, `tensor_panel.py`, `edits_panel.py`, `tools_panel.py` | The table of numbers, both lists on the left, and Bulk tools |
-| `weightpad/chat*.py`, `prompting.py` | The chat, its settings, and writing replies |
+| `weightpad/chat*.py`, `confidence.py`, `prompting.py` | The chat, its settings, writing replies, and how sure the model was of each word |
 | `weightpad/diff*.py`, `stats*.py`, `model_map.py` | The What changed, Stats and Map tabs |
-| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `blind_*.py`, `report.py` | The experiments and the report |
+| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `blind_*.py`, `report.py` | The experiments and the report |
 | `weightpad/models*.py`, `fetch.py`, `saving.py`, `gguf_export.py`, `preset_io.py` | Finding, downloading and saving models, and preset files |
 | `weightpad/agent*.py`, `agent_guide/` | The connection for AI agents, its rules, and the guide agents read |
 | `weightpad/theme.py`, `icons.py`, `widgets.py` | Colours, sizes, fonts, icons and shared parts of the interface |

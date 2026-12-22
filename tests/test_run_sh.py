@@ -17,7 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows has WeightPad.bat instead")
 PACKAGES = ["torch", "transformers", "accelerate", "huggingface_hub", "gguf", "numpy", "PySide6"]
-TOOLS = ["bash", "cat", "chmod", "cksum", "cp", "dirname", "find", "flock", "grep", "mkdir", "mv", "readlink", "rm",
+TOOLS = ["bash", "cat", "chmod", "cksum", "cp", "dirname", "find", "flock", "grep", "mkdir", "mv", "perl", "readlink", "rm",
          "sed", "sleep", "touch"]
 
 FAKE_PIP = f'''
@@ -248,8 +248,12 @@ def test_a_short_network_failure_does_not_lead_to_untested_versions(project):
     assert len(calls) == 4 and all("constraints.txt" in c for c in calls[1:])
 
 
-@pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
-def test_two_setups_at_once(project):
+@pytest.mark.parametrize("tool", ["flock", "perl"])  # Linux has the first, a Mac only the second
+def test_two_setups_at_once(project, tool):
+    if not shutil.which(tool):
+        pytest.skip(f"needs {tool}")
+    for other in {"flock", "perl"} - {tool}:
+        (project.bin / other).unlink(missing_ok=True)
     other = subprocess.Popen([str(project.dir / "run.sh")], env=project.env(PIP_HANGS="1"), start_new_session=True,
                              stderr=subprocess.DEVNULL)
     try:

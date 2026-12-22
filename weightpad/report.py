@@ -6,6 +6,7 @@
 
     changes   list of TensorDiff, from diff.diff_all(); measured here if it is missing
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
+    lens      LensResult
     stale     names of the results that were measured before the latest edits
 
 `chat` is {"edited": [messages], "original": [messages]}. The file needs nothing else: pictures are inside it, and
@@ -22,11 +23,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, sweep, system, theme
+from . import __version__, lens, sweep, system, theme
 from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
 from .charts import BarChart, Chart, LineChart
+from .confidence import percent
 from .diff import diff_all
 from .edits import describe
 from .experiment_page import CONFUSION, score_text
@@ -99,7 +101,7 @@ def _content(store, results: dict, chat) -> list[tuple]:
                         (_percent(touched, total), "of all numbers changed")])]
     out += _edits(store.edits) + _changes(changed)
     stale = results.get("stale", ())
-    for key, write in (("sweep", _sweep), ("layers", _layers), ("blind", _blind)):
+    for key, write in (("sweep", _sweep), ("layers", _layers), ("lens", _lens), ("blind", _blind)):
         if results.get(key) is not None:
             out += write(results[key], [("note", STALE)] if key in stale else [])
     if chat:
@@ -183,6 +185,21 @@ def _layers(result, notes) -> list[tuple]:
             ("small", "The taller the bar, the more the layer matters. A bar below the line means the model did better "
                       "without that layer."),
             ("table", ("Without layer", "Most important first"), rows)]
+
+
+def _lens(result, notes) -> list[tuple]:
+    def cell(guesses):
+        return f"{guesses[0].word} · {percent(guesses[0].chance)}" if guesses else "broken"
+
+    how = "Answering" if result.mode == lens.CHAT else "Going on after"
+    out = [("heading", "Watch the answer form"), *notes, ("text", f"{how} “{result.prompt}”"),
+           ("text", lens.finding(result))]
+    head = ("After layer", "Original model") + (("Edited model", "") if result.compared else ())
+    rows = [(f"{r.layer}", cell(r.original)) + (
+        (cell(r.edited), "They part ways here" if r.layer == result.parting else "≠" if r.differs else "")
+        if result.compared else ()) for r in result.rungs]
+    return [*out, ("table", head, rows), ("small", "The best guess for the next word after every layer. The last one is "
+                                                   "the model's own answer.")]
 
 
 def _blind(test, notes) -> list[tuple]:

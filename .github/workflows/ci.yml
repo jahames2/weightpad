@@ -1,5 +1,5 @@
 # Checks every change. The weekly run ignores constraints.txt, so a new release of a library that
-# breaks WeightPad is noticed even when nobody is working on it.
+# breaks WeightPad is noticed even when nobody is working on it. Macs have a file of their own, mac.yml.
 name: CI
 
 on:
@@ -13,8 +13,8 @@ on:
 permissions:
   contents: read
 
-concurrency:  # a new push replaces the run before it, except on try/ branches: Macs can take an hour to be free
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ startsWith(github.ref, 'refs/heads/try/') && github.sha || github.ref }}
+concurrency:  # a new push replaces the run before it
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -72,14 +72,10 @@ jobs:
       - name: Run the tests, each file on its own, four at a time
         run: python tools/run_tests.py
 
-  other-systems:
-    name: Tests on ${{ matrix.system }}
-    runs-on: ${{ matrix.system }}
+  windows:
+    name: Tests on Windows
+    runs-on: windows-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [windows-latest, macos-15]
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"  # for the tests' own files; test_system.py checks that the app never needs it
@@ -96,15 +92,13 @@ jobs:
             constraints.txt
       - name: Install WeightPad
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            python -m pip install "$(grep '^torch' requirements.txt)" --no-deps --index-url "$TORCH_INDEX" -c constraints.txt
-          fi
+          python -m pip install "$(grep '^torch' requirements.txt)" --no-deps --index-url "$TORCH_INDEX" -c constraints.txt
           python -m pip install -e ".[test,agents]" -c constraints.txt
           python -m pip list
       - name: Run the tests, each file on its own
         run: python tools/run_tests.py -j 3
       - name: What depends on real fonts, on the real screen
-        if: runner.os == 'Windows' && !cancelled()
+        if: ${{ !cancelled() }}
         env:
           QT_QPA_PLATFORM: windows
         run: >-
@@ -166,41 +160,6 @@ jobs:
         with:
           name: windows-screen
           path: ${{ runner.temp }}/windows.png
-
-  mac-start:
-    name: WeightPad.command on a Mac
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - name: Set up from nothing and start it, with the old Bash that Macs come with
-        run: |
-          mkdir -p "$RUNNER_TEMP/a folder with spaces"
-          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder with spaces"
-          cd "$RUNNER_TEMP/a folder with spaces"
-          ./WeightPad.command >"$RUNNER_TEMP/log" 2>&1 &
-          started=$!
-          for _ in $(seq 1 600); do
-            sleep 1
-            if grep -q "WeightPad is ready" "$RUNNER_TEMP/log" || ! kill -0 "$started"; then break; fi
-          done
-          sleep 40
-          cat "$RUNNER_TEMP/log"
-          screencapture -x "$RUNNER_TEMP/mac.png" || true
-          if ! kill "$started"; then
-            echo "::error::It didn't stay open.%0A$(tail -n 40 "$RUNNER_TEMP/log" | awk '{printf "%s%%0A", $0}')"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mac-screen
-          path: ${{ runner.temp }}/mac.png
 
   wheel:
     name: Package installed on its own

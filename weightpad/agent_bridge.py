@@ -132,9 +132,13 @@ def read_secret(folder: Path) -> str:
 
 def same_user(fd: int) -> bool:
     """Whether the program at the other end of a socket runs as this user, as far as the system can tell."""
-    if not hasattr(socket, "SO_PEERCRED"):
+    mac = sys.platform == "darwin"
+    if not mac and not hasattr(socket, "SO_PEERCRED"):
         return True
     with socket.socket(fileno=os.dup(fd)) as s:
+        if mac:  # SOL_LOCAL, LOCAL_PEERCRED and struct xucred, from macOS's sys/un.h and sys/ucred.h
+            _version, uid = struct.unpack_from("2I", s.getsockopt(0, 1, 76))
+            return uid == os.getuid()
         _pid, uid, _gid = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
     return uid == os.getuid()
 

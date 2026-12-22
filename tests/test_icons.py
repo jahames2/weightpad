@@ -49,7 +49,7 @@ def test_every_drawing_is_listed_and_in_the_same_style():
 
 def test_icons_for_the_new_panels_exist():
     assert {"chart", "layers", "diff", "robot", "shield", "play", "blind", "map", "report", "target",
-            "regenerate", "edit", "prompt"} <= set(icons.ICON_NAMES)
+            "regenerate", "edit", "prompt", "ladder"} <= set(icons.ICON_NAMES)
 
 
 @pytest.mark.parametrize("name", icons.ICON_NAMES)

@@ -82,6 +82,14 @@ class Commands:
         action.setToolTip(c.tip)
         return action
 
+    def rename(self, cid: str, text: str, tip: str):
+        """Call a command something else, because what it works with has changed."""
+        c = self._all[cid]
+        c.text, c.about = text, tip
+        c.tip = f"{tip}  ({c.shortcut})" if c.shortcut else tip
+        c.action.setText(text)
+        c.action.setToolTip(c.tip)
+
     def refresh(self):
         """Enable what can be used now; the tooltip of everything else says why not."""
         for c in self:
@@ -176,6 +184,11 @@ def build_actions(win):
     win.a_compare = A("compare", "Compare with original", win.chat.compare.setChecked, "compare", "Ctrl+Shift+C",
                       "Also answer with the untouched model, side by side", idle, checkable=True)
     win.chat.compare.toggled.connect(win._sync_compare)
+    win.a_compare_with = A("compare_with", "Compare with another model…", win.comparison.choose, "model", None,
+                           "Choose a second model, such as the one this was trained from, and chat with both side by "
+                           "side", win.comparison.why_not)
+    win.a_stop_comparing = A("stop_comparing", "Stop comparing with another model", win.comparison.stop, "close", None,
+                             "Compare with this model's own original numbers again", win.comparison.why_not_stop)
     win.a_palette = A("palette", "Find anything…", win.open_palette, "search", "Ctrl+K",
                       "Search every command, tensor, model and preset")
     win.a_find = A("find", "Search tensors", win.focus_search, "search", QKeySequence.Find,
@@ -268,7 +281,8 @@ def build_menus(win):
         a.setData(key)
         win.theme_group.addAction(a)
         a.triggered.connect(lambda _=False, k=key: win.set_theme(k))
-    _fill(v, None, win.a_heatmap, win.a_sci, win.a_fit, None, win.a_compare, win.a_focus_chat, None,
+    _fill(v, None, win.a_heatmap, win.a_sci, win.a_fit, None, win.a_compare, win.a_compare_with,
+          win.a_stop_comparing, None, win.a_focus_chat, None,
           win.commands.adopt("show_model", win.model_dock.toggleViewAction(), text="Show or hide the Model list"),
           win.commands.adopt("show_edits", win.edits_dock.toggleViewAction(), text="Show or hide the Edits list"))
 
@@ -354,6 +368,11 @@ def build_toolbar(win):
     tb.addActions([win.a_undo, win.a_redo])
     tb.addSeparator()
     tb.addActions([win.a_tools, win.a_compare])
+    cm = QMenu(win)
+    cm.setToolTipsVisible(True)
+    _fill(cm, win.a_compare_with, win.a_stop_comparing)
+    tb.button(win.a_compare).setPopupMode(QToolButton.MenuButtonPopup)
+    tb.button(win.a_compare).setMenu(cm)
     spacer = QWidget()
     spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
     tb.addWidget(spacer)

@@ -19,6 +19,7 @@ from .blind_view import BlindPage
 from .diff import diff_all
 from .experiment_page import button, retint, text_label
 from .health_view import HealthPage
+from .influence_view import InfluencePage
 from .jobs import Job
 from .layers_view import LayersPage
 from .lease import StoreBusy
@@ -35,6 +36,8 @@ CARDS = [
      "Skip each layer in turn to find the ones the model can't do without."),
     ("lens", "ladder", "Watch the answer form",
      "See each layer's best guess for the next word, and where your edited model leaves the original's path."),
+    ("influence", "highlight", "Which words mattered?",
+     "See which of your instructions the answer really depended on, and which ones the AI ignored."),
     ("blind", "blind", "Blind taste test",
      "Read two replies without names and pick the one from your edited model."),
 ]
@@ -102,7 +105,7 @@ class ExperimentsView(QWidget):
         self.job: Job | None = None  # collects what a report needs
         self._report: tuple = ()
         self.pages = {"health": HealthPage(store), "sweep": SweepPage(store), "layers": LayersPage(store),
-                      "lens": LensPage(store), "blind": BlindPage(store)}
+                      "lens": LensPage(store), "influence": InfluencePage(store), "blind": BlindPage(store)}
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_landing())
         for page in self.pages.values():
@@ -135,6 +138,7 @@ class ExperimentsView(QWidget):
         self.cards["sweep"].button.clicked.connect(self._open_sweep)
         self.cards["layers"].button.clicked.connect(self._open_layers)
         self.cards["lens"].button.clicked.connect(self._open_lens)
+        self.cards["influence"].button.clicked.connect(self._open_influence)
         self.cards["blind"].button.clicked.connect(self._open_blind)
 
         self.report_card = LandingCard("report", "Save a report",
@@ -171,7 +175,7 @@ class ExperimentsView(QWidget):
 
     # --- moving around
     def open_experiment(self, key: str):
-        """Show the page of "health", "sweep", "layers", "lens" or "blind"."""
+        """Show the page of "health", "sweep", "layers", "lens", "influence" or "blind"."""
         self.stack.setCurrentWidget(self.pages[key])
         self.pages[key].back_button.setFocus()
 
@@ -193,6 +197,9 @@ class ExperimentsView(QWidget):
 
     def _open_lens(self):
         self.open_experiment("lens")
+
+    def _open_influence(self):
+        self.open_experiment("influence")
 
     def _open_blind(self):
         self.open_experiment("blind")

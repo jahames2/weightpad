@@ -14,12 +14,13 @@ import copy
 import threading
 import time
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import torch
 from PySide6.QtCore import QThread, Signal
 
 from . import models
+from .confidence import Recorder, Word
 from .edits import EditError
 from .prompting import PromptTooLong, context_limit, fit_prompt, model_sampling
 
@@ -142,6 +143,7 @@ class ReplyInfo:
     wait: float | None = None      # seconds from the start until the first word
     writing: float = 0.0           # seconds from the first token to the last
     ending: str = "finished"       # or "stopped", "length" (the length setting), "full" (the model's limit)
+    words: list[Word] = field(default_factory=list)  # how sure it was of each, once the reply is there
 
     @property
     def speed(self) -> float | None:
@@ -216,22 +218,30 @@ class GenWorker(QThread):
         pieces, start, first = [], time.perf_counter(), []
         s = {**model_sampling(model), **settings}
         info = ReplyInfo(s["seed"])
+        sure = Recorder(model, tok)
 
         class Emit(TextStreamer):
+            size = 0  # characters written
+
             def put(self, value):
-                if not self.next_tokens_are_prompt:
+                writing = not self.next_tokens_are_prompt
+                if writing:
                     now = time.perf_counter()
                     first.append(now) if not first else None
                     info.tokens, info.writing = info.tokens + 1, now - first[0]
                     if info.tokens == 1:
                         worker.writing.emit(pane, info)
                 super().put(value)
+                if writing:  # some characters are held back until it is clear what they are; those count too
+                    held = tok.decode(self.token_cache, **self.decode_kwargs)[self.print_len:].rstrip("\ufffd")
+                    sure.wrote(int(value[-1]), self.size + len(held))
 
             def on_finalized_text(self, text, stream_end=False):
                 if text:
                     if info.wait is None and text.strip():
                         info.wait = time.perf_counter() - start
                     pieces.append(text)
+                    self.size += len(text)
                     worker.token.emit(pane, text)
 
         class Stopper(StoppingCriteria):
@@ -261,7 +271,8 @@ class GenWorker(QThread):
             if cache is not None:
                 kw["cache"] = cache
             torch.manual_seed(s["seed"])
-            ids = model.generate(**kw)
+            with sure.watching():
+                ids = model.generate(**kw)
         self.kept.make_room()
         out = "".join(pieces)
         cut = min((out.find(text) for text in prompt.stops if text in out), default=len(out))
@@ -270,6 +281,7 @@ class GenWorker(QThread):
             info.ending = "stopped"
         elif cut == len(out) and int(ids[0, -1]) not in (ends if isinstance(ends, list) else [ends]):
             info.ending = "length" if longest == s["max_tokens"] else "full"
+        info.words = sure.words(out[:cut])
         return None if info.ending == "stopped" and not out[:cut].strip() else out[:cut]
 
     def _answer(self, pane, settings, queue=()):

@@ -14,16 +14,22 @@ import time
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QMimeData, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QTextOption
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QTextEdit, QToolButton,
-                               QVBoxLayout, QWidget)
+                               QToolTip, QVBoxLayout, QWidget)
 
 from . import icons, theme
+from .confidence import Word, percent
 
 PARAGRAPH_GAP = 8
 # Stand for "a difference starts/ends here" inside a text until it is HTML. Private characters no font shows.
 _OPEN, _CLOSE = "\ue000", "\ue001"
+# The same for a word that is shaded by how sure the model was of it: its number and shade are between the first two.
+_WORD_OPEN, _WORD_SET, _WORD_CLOSE = "\ue002", "\ue003", "\ue004"
+_WORD_MARK = re.compile(f"{_WORD_OPEN}(\\d+):(\\d+){_WORD_SET}")
+_ANY_MARK = re.compile(f"{_WORD_MARK.pattern}|[{_OPEN}-{_WORD_CLOSE}]")
+UNSURE_SHADE = 0.55  # how much of the colour a wild guess gets; text stays >= 4.5:1 on it
 
 _FENCE = re.compile(r"^[ \t]*```([^`\n]*)(?:\n(.*?)(?:^[ \t]*```[ \t]*$|\Z)|\Z)", re.S | re.M)
 _CODE_SPAN = re.compile(r"(`[^`\n]+`)")
@@ -31,6 +37,7 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*")
 _ITALIC = re.compile(r"(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])")
 _HEADING = re.compile(r"\s*#{1,6}\s+(.*)")
 _BULLET = re.compile(r"(\s*)[-*+]\s+(.*)")
+_NO_SIGNS = re.compile(r"[^\s*`#]+")
 _BLANK_LINES = re.compile(r"\n[ \t]*(?:\n[ \t]*)+")
 
 
@@ -55,7 +62,7 @@ def split_blocks(text: str, paragraphs: bool = False) -> list[Block]:
 
     for m in _FENCE.finditer(text):
         add(pos, m.start())
-        language = m[1].replace(_OPEN, "").replace(_CLOSE, "").strip()
+        language = _ANY_MARK.sub("", m[1]).strip()
         blocks.append(Block(True, (m[2] or "").strip("\n"), m.start(), language))
         pos = m.end()
     add(pos, len(text))
@@ -67,8 +74,21 @@ def _blend(role: str, onto: str, share: float) -> str:
     return QColor(*(round(x * share + y * (1 - share)) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))).name()
 
 
+def unsure_color(chance: float) -> str:
+    """The background of a word the model gave this chance: none if it was certain, the strongest from 1% down.
+
+    Many words fit in most places, so even a healthy model often gives the one it says 20%. The logarithm keeps
+    those apart from real guesses."""
+    guess = math.sqrt(math.log(chance) / math.log(0.01)) if chance > 0.01 else 1  # nan too
+    return _blend("brand", "surface", UNSURE_SHADE * guess)
+
+
 def _show_marks(text: str) -> str:
-    return (text.replace(_OPEN, f'<span style="background-color:{_blend("edited", "surface", 0.32)};">')
+    text = _WORD_MARK.sub(  # a link, so that Qt can tell which word the pointer is on
+        lambda m: f'<a href="{m[1]}" style="color:{theme.hex_("text")}; text-decoration:none;'
+                  + (f' background-color:{unsure_color(int(m[2]) / 100)};' if int(m[2]) < 100 else "") + '">', text)
+    return (text.replace(_WORD_CLOSE, "</a>")
+            .replace(_OPEN, f'<span style="background-color:{_blend("edited", "surface", 0.32)};">')
             .replace(_CLOSE, "</span>"))
 
 
@@ -161,13 +181,42 @@ def _join(text: str, spans) -> list[tuple[int, int]]:
     return out
 
 
-def _marked(text: str, spans) -> str:
+def _marked(text: str, spans, opening=lambda i: _OPEN, closing=_CLOSE) -> str:
     out, pos = [], 0
-    clean = text.replace(_OPEN, "\ufffd").replace(_CLOSE, "\ufffd")
-    for start, end in spans:
-        out += [clean[pos:start], _OPEN, clean[start:end], _CLOSE]
+    clean = _ANY_MARK.sub(lambda m: "\ufffd" * len(m[0]), text)
+    for i, (start, end) in enumerate(spans):
+        out += [clean[pos:start], opening(i), clean[start:end], closing]
         pos = end
     return "".join([*out, clean[pos:]])
+
+
+# ------------------------------------------------------------------------ how sure the model was
+def _shaded(text: str, words: list[Word]) -> str:
+    """Mark every word with its number and chance. Markdown signs are left alone, or they would stop working."""
+    spans, numbers = [], []
+    for i, word in enumerate(words):
+        for m in _NO_SIGNS.finditer(text, word.start, word.end):
+            bullet = m[0] in "-+" and not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip()
+            if not bullet:
+                spans.append(m.span())
+                numbers.append(i)
+
+    def opening(n):
+        chance = words[numbers[n]].chance
+        return f"{_WORD_OPEN}{numbers[n]}:{round(100 * chance) if chance == chance else 0}{_WORD_SET}"
+
+    return _marked(text, spans, opening, _WORD_CLOSE)
+
+
+def describe_word(text: str, word: Word) -> str:
+    """What to show when the pointer is on a word: how sure the model was, and what it nearly said."""
+    said = html.escape(text[word.start:word.end])
+    if word.chance != word.chance:
+        return f"<b>{said}</b><br>The edited numbers are too extreme to tell how sure the AI was."
+    rows = "".join(f'<tr><td>{html.escape(other)}</td><td align="right">&nbsp;&nbsp;&nbsp;{percent(chance)}</td></tr>'
+                   for other, chance in word.others)
+    return (f"<b>{said}</b>: {percent(word.chance)} sure"
+            + (f"<br>It could also have said:<table>{rows}</table>" if rows else "<br>Nothing else came close."))
 
 
 # ------------------------------------------------------------------------ small widgets
@@ -185,6 +234,8 @@ class TextView(QTextEdit):
         super().__init__()
         self._fit_width = fit_width  # no wider than the text needs
         self._source = None
+        self.describe = None   # number of a word -> what to show when the pointer is on it
+        self._pointed = ""
         self.setReadOnly(True)
         self.setFrameShape(QFrame.NoFrame)
         self.setFocusPolicy(Qt.ClickFocus)
@@ -236,6 +287,35 @@ class TextView(QTextEdit):
     def wheelEvent(self, e):
         e.ignore()  # the conversation scrolls, not one message
 
+    def set_describe(self, describe):
+        self.describe = describe
+        self.viewport().setMouseTracking(describe is not None)
+        self._point_at("")
+
+    def _point_at(self, word: str, pos=None):
+        if word != self._pointed:
+            self._pointed = word
+            if word:
+                QToolTip.showText(pos, self.describe(int(word)), self.viewport())
+            else:
+                QToolTip.hideText()
+
+    def mouseMoveEvent(self, e):
+        super().mouseMoveEvent(e)
+        if self.describe:
+            self._point_at(self.anchorAt(e.position().toPoint()), e.globalPosition().toPoint())
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        self._point_at("")
+
+    def createMimeDataFromSelection(self):
+        if not self.describe:
+            return super().createMimeDataFromSelection()
+        data = QMimeData()  # only the words: the shades are links inside, which mean nothing anywhere else
+        data.setText(self.textCursor().selection().toPlainText())
+        return data
+
 
 class CodeBlock(QFrame):
     """Code on its own background, with its language and a button to copy it."""
@@ -270,7 +350,7 @@ class CodeBlock(QFrame):
         self._reset.timeout.connect(self._copy_again)
 
     def show_code(self, block: Block):
-        self._code = block.source.replace(_OPEN, "").replace(_CLOSE, "")
+        self._code = _ANY_MARK.sub("", block.source)
         self.language.setText(block.language or "code")
         self.copy_btn.setIcon(icons.icon("copy", "muted"))
         self.view.show_html(render_code(block.source))
@@ -382,6 +462,8 @@ class MessageBubble(QFrame):
         self._skipped = False
         self._note = self._facts = self._verdict = ""
         self._marks: list[tuple[int, int]] = []
+        self._words: list[Word] = []
+        self._shade = False    # show how sure the model was of each word, instead of the marks
         self._parts: list[TextView | CodeBlock] = []
         self._done_parts = 0   # while writing: finished paragraphs and code blocks...
         self._done_text = 0    # ...and where the text after them starts
@@ -495,6 +577,20 @@ class MessageBubble(QFrame):
             self._marks = list(marks)
             self.flush()
 
+    def set_words(self, words: list[Word]):
+        """How sure the model was of each word of the text."""
+        self._words = words
+        if self._shade:
+            self.flush()
+
+    def set_shaded(self, on: bool):
+        if on != self._shade:
+            self._shade = on
+            self.flush()
+
+    def _describe(self, word: int) -> str:
+        return describe_word(self._text, self._words[word])
+
     @staticmethod
     def _show_line(label, text):
         label.setText(text)
@@ -504,7 +600,14 @@ class MessageBubble(QFrame):
     def _render(self):
         """Draw everything. Text between code blocks becomes one piece, so it can be selected in one go."""
         self._done_parts = self._done_text = 0
-        self._draw(split_blocks(_marked(self._text, self._marks) if self._marks else self._text))
+        if self._shade and self._words:
+            text = _shaded(self._text, self._words)
+        else:
+            text = _marked(self._text, self._marks) if self._marks else self._text
+        self._draw(split_blocks(text))
+        for part in self._parts:
+            view = part.view if isinstance(part, CodeBlock) else part
+            view.set_describe(self._describe if self._shade and self._words else None)
 
     def _render_new(self):
         """Draw what was added since the last time."""

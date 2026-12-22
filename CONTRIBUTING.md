@@ -84,7 +84,7 @@ nothing about your change.
 | `weightpad/model_store.py`, `edits.py`, `history.py` | The open model, the edits, and exact undo |
 | `weightpad/lease.py`, `jobs.py` | One job at a time on a model, and work in the background |
 | `weightpad/grid_view.py`, `tensor_panel.py`, `edits_panel.py`, `tools_panel.py` | The table of numbers, both lists on the left, and Bulk tools |
-| `weightpad/chat*.py`, `prompting.py` | The chat, its settings, and writing replies |
+| `weightpad/chat*.py`, `confidence.py`, `prompting.py` | The chat, its settings, writing replies, and how sure the model was of each word |
 | `weightpad/diff*.py`, `stats*.py`, `model_map.py` | The What changed, Stats and Map tabs |
 | `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `blind_*.py`, `report.py` | The experiments and the report |
 | `weightpad/models*.py`, `fetch.py`, `saving.py`, `gguf_export.py`, `preset_io.py` | Finding, downloading and saving models, and preset files |

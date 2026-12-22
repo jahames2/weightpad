@@ -7,7 +7,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 
@@ -16,7 +16,7 @@ from weightpad.chat_bubbles import CodeBlock, MessageBubble, compare_replies
 from weightpad.chat_worker import KeptPrompts, ReplyInfo
 from weightpad.preset_io import PresetError, make_preset, read_preset, write_preset
 
-from test_chat_ui import panel, reply  # noqa: F401 - a fixture
+from test_chat_ui import FakeStore, panel, reply  # noqa: F401 - a fixture
 from test_chat_worker import ask
 
 
@@ -549,15 +549,22 @@ def test_starter_questions(panel):
     assert not panel.panes["edited"].bubbles()[-1].dots.isVisible()
 
 
+@pytest.mark.parametrize("wide", [False, True])
 @pytest.mark.parametrize("scale", [1, 1.25, 1.5, 2])
-def test_nothing_is_cut_off_at_larger_text(panel, qapp, scale):
+def test_nothing_is_cut_off_at_larger_text(qtbot, qapp, scale, wide):
     """Seen in 0.1: “Compare with original” was cut off, and the empty box had a scroll bar."""
     old = qapp.font()
     try:
         theme.apply(qapp, "dark")
         big = qapp.font()
         big.setPointSizeF(big.pointSizeF() * scale)
+        if wide:  # every letter about as wide as it is high, like the boxes Windows draws when it has no fonts
+            m = QFontMetrics(big)
+            big.setLetterSpacing(QFont.AbsoluteSpacing, max(0, m.height() * 0.85 - m.horizontalAdvance("Marks") / 5))
         qapp.setFont(big)
+        panel = chat.ChatPanel(FakeStore())  # only now: windows that are open keep their font
+        qtbot.addWidget(panel)
+        panel.show()
         for width, comparing in ((w, c) for w in (320, 420, 700, 1000) for c in (False, True)):
             panel.compare.setChecked(comparing)
             panel.setMinimumWidth(320)  # as the main window does

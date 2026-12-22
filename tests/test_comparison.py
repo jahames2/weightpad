@@ -2,6 +2,7 @@
 # Copyright (C) 2026 jahames
 """Choosing a second model in the window, chatting with both, and going back."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -25,7 +26,7 @@ def window(make_window, qtbot, tiny_model):  # noqa: F405
 def dialog(window, qtbot, monkeypatch):
     """Makes the dialog for models that are on this computer."""
     def make(*found):
-        monkeypatch.setattr(comparison, "models_here", lambda: [(str(f), str(f).split("/")[-1]) for f in found])
+        monkeypatch.setattr(comparison, "models_here", lambda: [(str(f), Path(f).name) for f in found])
         d = SecondModelDialog(window.store, window)
         qtbot.addWidget(d)
         d.show()

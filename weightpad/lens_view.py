@@ -14,13 +14,13 @@ from .confidence import percent
 from .experiment_page import ChipRow, ExperimentPage, text_label
 from .lens import CHAT, TEXT, Guess, LensResult, estimate_seconds, finding, unsupported, watch
 from .model_store import layer_of
+from .reference import names_of
 from .scoring import AnalysisError, cant_score
 
 EXAMPLE = "The capital of France is"
 FILL = 70           # 0-255, strength of the bars behind the words, which stay easy to read on them
 WIDEST = 340        # px; a guess
 MIDDLE = 32         # px between the two models
-SIDES = (("original", "Original model"), ("edited", "Edited model"))
 
 
 class Ladder(Chart):
@@ -40,7 +40,8 @@ class Ladder(Chart):
 
     @property
     def _sides(self):
-        return SIDES if self.result.compared else SIDES[:1]
+        sides = [(role, self.result.names.title(role)) for role in ("original", "edited")]
+        return sides if self.result.compared else sides[:1]
 
     def count(self):
         return len(self.result.rungs) if self.result else 0
@@ -209,10 +210,11 @@ class TextBox(QPlainTextEdit):
 class LensPage(ExperimentPage):
     TITLE = "Watch the answer form"
     LEAD = ("A model works in layers, one after the other, and only the last one decides the next word. Here you see "
-            "what each layer would have said if it had been the last. After an edit you see both models, and the "
-            "place where their guesses first part ways.")
+            "what each layer would have said if it had been the last. After an edit, or with a second model, you see "
+            "both models, and the place where their guesses first part ways.")
     START = "Watch"
     REASON = "The model is being watched while it thinks…"
+    COMPARES = True
 
     def __init__(self, store, parent=None):
         super().__init__(store, parent)
@@ -221,6 +223,7 @@ class LensPage(ExperimentPage):
         self.prompt.textChanged.connect(self._update)
         label.setBuddy(self.prompt)
         self.mode = ChipRow([(TEXT, "Go on with my text"), (CHAT, "Answer it like in the chat")], "What the model does")
+        self.mode.chosen.connect(self._update)
         for w in (label, self.prompt, self.mode):
             self.setup_box.addWidget(w)
         self.add_start_row()
@@ -245,6 +248,10 @@ class LensPage(ExperimentPage):
     def describe(self):
         if not self.prompt.toPlainText().strip():
             return "Type a few words first."
+        names = names_of(self.store)
+        if names.second:
+            return (f"{names.start('original')} and {names.said('edited')} each read this once. "
+                    f"{names.note if self.mode.value() == CHAT else ''}").rstrip()
         if any(self.store.is_changed(name) for name in self.store.edited_names()):
             return "The original and your edited model each read this once."
         return "You haven't changed any numbers yet, so you will see the original model on its own."

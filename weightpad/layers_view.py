@@ -80,7 +80,7 @@ class LayersPage(ExperimentPage):
 
     def describe(self):
         n = self.store.num_layers()
-        return f"{n} layer{'' if n == 1 else 's'}, tested with your edits as they are now."
+        return f"{n} layer{'' if n == 1 else 's'}, tested with your edits as they are now.{self.alone()}"
 
     def prepare(self) -> int:
         return self.store.num_layers()

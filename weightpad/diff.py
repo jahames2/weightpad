@@ -15,6 +15,7 @@ result at the end, so the window can do a little of it at a time between two fra
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -102,16 +103,36 @@ def numbers(store, name: str, original: bool = False) -> torch.Tensor:
 
 
 # ----------------------------------------------------------------------- differences
-def tensor_diff(store, name: str, cancel=None) -> TensorDiff:
-    return finish(tensor_diff_steps(store, name), cancel)
+# Everything here compares the edited numbers with the original ones. With `second` (a reference.SecondModel) it
+# compares them with that model's numbers. The words stay the same: "changed" then means "not as in the second model".
+@contextmanager
+def _compared(store, second=None):
+    """A function from a tensor's name to the numbers it is compared with, or to None where nothing can differ."""
+    if second is None:
+        yield store.originals.get  # nobody has edited the others
+        return
+    with second.reading() as read:
+        def numbers_of(name):
+            t, kind = read(name), store.params[name].dtype
+            return t.to(kind) if t.dtype == torch.float64 else t  # as it calculates; the others fit exactly
+
+        yield numbers_of
 
 
-def tensor_diff_steps(store, name: str):
-    now = numbers(store, name)
+def tensor_diff(store, name: str, cancel=None, second=None) -> TensorDiff:
+    return finish(tensor_diff_steps(store, name, second), cancel)
+
+
+def tensor_diff_steps(store, name: str, second=None):
+    with _compared(store, second) as other:
+        return (yield from _tensor_steps(name, numbers(store, name), other(name)))
+
+
+def _tensor_steps(name: str, now: torch.Tensor, then: torch.Tensor | None):
     n = now.numel()
-    if name not in store.originals:  # nobody has edited it
+    if then is None:
         return TensorDiff(name, n, 0, 0.0, 0.0, 0.0, 0.0, 0)
-    then = numbers(store, name, original=True)
+    then = then.reshape(-1)
     changed = nonfinite = measured = 0
     largest = squares = original_squares = 0.0
     for a, b in zip(now.split(PIECE), then.split(PIECE)):
@@ -140,37 +161,40 @@ def tensor_diff_steps(store, name: str):
     return TensorDiff(name, n, changed, 100 * changed / n if n else 0.0, largest, l2, relative, nonfinite)
 
 
-def diff_all(store, progress=None, cancel=None) -> list[TensorDiff]:
-    """One TensorDiff for every tensor of the model, in the model's order. Progress counts edited tensors."""
-    return finish(diff_all_steps(store, progress), cancel)
+def diff_all(store, progress=None, cancel=None, second=None) -> list[TensorDiff]:
+    """One TensorDiff for every tensor of the model, in the model's order. Progress counts those that can differ."""
+    return finish(diff_all_steps(store, progress, second), cancel)
 
 
-def diff_all_steps(store, progress=None):
+def diff_all_steps(store, progress=None, second=None):
     names = store.names()
-    total, done, out = sum(name in store.originals for name in names), 0, []
-    for name in names:
-        edited = name in store.originals
-        if edited and progress:
-            progress(done, total, name)
-        out.append((yield from tensor_diff_steps(store, name)))
-        done += edited
+    total, done, out = len(names) if second else sum(name in store.originals for name in names), 0, []
+    with _compared(store, second) as other:
+        for name in names:
+            then = other(name)
+            if then is not None and progress:
+                progress(done, total, name)
+            out.append((yield from _tensor_steps(name, numbers(store, name), then)))
+            done += then is not None
     if progress:
         progress(total, total, "")
     return out
 
 
 # ------------------------------------------------------------------- small pictures
-def difference_blocks(store, name: str, rows: int, cols: int, cancel=None) -> BlockGrid:
+def difference_blocks(store, name: str, rows: int, cols: int, cancel=None, second=None) -> BlockGrid:
     """Where the changes are: edited minus original, at most `rows` x `cols` blocks."""
-    return finish(difference_blocks_steps(store, name, rows, cols), cancel)
+    return finish(difference_blocks_steps(store, name, rows, cols, second), cancel)
 
 
-def difference_blocks_steps(store, name: str, rows: int, cols: int):
+def difference_blocks_steps(store, name: str, rows: int, cols: int, second=None):
     now = store.as_2d(name)
-    if name not in store.originals:
-        return (yield from _grid(name, now.shape, rows, cols))
-    then = numbers(store, name, original=True).view(now.shape)
-    return (yield from _grid(name, now.shape, rows, cols, lambda r, c: _difference(now[r, c], then[r, c])))
+    with _compared(store, second) as other:
+        then = other(name)
+        if then is None:
+            return (yield from _grid(name, now.shape, rows, cols))
+        then = then.reshape(now.shape)
+        return (yield from _grid(name, now.shape, rows, cols, lambda r, c: _difference(now[r, c], then[r, c])))
 
 
 def _difference(now: torch.Tensor, then: torch.Tensor) -> torch.Tensor:
@@ -181,21 +205,23 @@ def _difference(now: torch.Tensor, then: torch.Tensor) -> torch.Tensor:
     return d
 
 
-def most_changed_cell(store, name: str, cells: tuple[int, int, int, int]) -> tuple[int, int]:
+def most_changed_cell(store, name: str, cells: tuple[int, int, int, int], second=None) -> tuple[int, int]:
     """Row and column of the biggest change in a block (see BlockGrid.cell_range). A broken number comes first."""
     r0, r1, c0, c1 = cells
     now = store.as_2d(name)
-    if name not in store.originals:
-        return r0, c0
-    then = numbers(store, name, original=True).view(now.shape)
-    best, at = 0.0, (r0, c0)
-    tall = max(1, PIECE // max(1, c1 - c0))
-    for r in range(r0, r1, tall):
-        d = _difference(now[r:min(r + tall, r1), c0:c1], then[r:min(r + tall, r1), c0:c1]).abs()
-        d = d.nan_to_num(nan=math.inf)
-        i = int(d.argmax())
-        if d.view(-1)[i] > best:
-            best, at = d.view(-1)[i].item(), (r + i // (c1 - c0), c0 + i % (c1 - c0))
+    with _compared(store, second) as other:
+        then = other(name)
+        if then is None:
+            return r0, c0
+        then = then.reshape(now.shape)
+        best, at = 0.0, (r0, c0)
+        tall = max(1, PIECE // max(1, c1 - c0))
+        for r in range(r0, r1, tall):
+            d = _difference(now[r:min(r + tall, r1), c0:c1], then[r:min(r + tall, r1), c0:c1]).abs()
+            d = d.nan_to_num(nan=math.inf)
+            i = int(d.argmax())
+            if d.view(-1)[i] > best:
+                best, at = d.view(-1)[i].item(), (r + i // (c1 - c0), c0 + i % (c1 - c0))
     return at
 
 

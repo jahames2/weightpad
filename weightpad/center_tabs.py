@@ -30,7 +30,7 @@ class Measurement(QObject):
     It never takes the lease, so chat and editing are never locked, and it runs on the UI thread, where
     edits are made too, so numbers can't change under it. As soon as they do change, or a job needs the
     model, it drops what it has and starts again later. A result therefore always belongs to one
-    revision of the model, and `ready` says whether that is still the current one.
+    revision of the model and one second model, and `ready` says whether those are still the current ones.
     """
 
     IDLE, WAITING, MEASURING, READY, FAILED = range(5)
@@ -43,7 +43,7 @@ class Measurement(QObject):
         super().__init__(parent)
         self.store = store
         self.result = None
-        self.error = ""
+        self.error = ""    # one or two plain sentences, with what to do
         self._state, self._key, self._make, self._steps = self.IDLE, None, None, None
         self._timer = QTimer(self, interval=0)
         self._timer.timeout.connect(self._tick)
@@ -53,7 +53,10 @@ class Measurement(QObject):
     @property
     def ready(self) -> bool:
         """There is a result, and it is about the numbers as they are now."""
-        return self._state == self.READY and self._key[0] == self.store.revision
+        return self._state == self.READY and self._key[0] == self._now()
+
+    def _now(self) -> tuple:
+        return self.store.revision, self.store.second
 
     def want(self, what, make):
         """Have `make()` (a ..._steps generator) worked out for the numbers as they are now.
@@ -61,7 +64,7 @@ class Measurement(QObject):
         `what` tells one question from another: asking the same one again is free. Small ones are
         ready when this returns; for the others `changed` is emitted later, never from in here.
         """
-        key = (self.store.revision, what)
+        key = (self._now(), what)
         if key == self._key and self._state != self.IDLE:
             return
         self.forget()
@@ -99,12 +102,13 @@ class Measurement(QObject):
         except StopIteration as done:
             self._state, self.result = self.READY, done.value
         except Exception as ex:  # noqa: BLE001 - shown to the user
-            self._state, self.error = self.FAILED, f"{type(ex).__name__}: {ex}"
+            self._state, self.error = self.FAILED, getattr(ex, "user_message", None) or (
+                f"Close other programs if memory is short, then try again.\n({type(ex).__name__}: {ex})")
         self._timer.stop()
         self._steps = self._make = None
 
     def _tick(self):
-        if self._key[0] != self.store.revision:
+        if self._key[0] != self._now():
             self.forget()
         elif self.store.busy_reason:
             self._timer.stop()
@@ -121,7 +125,7 @@ class Measurement(QObject):
 
     def _follow_store(self):
         if self._state == self.WAITING and not self.store.busy_reason:
-            if self._key[0] == self.store.revision:
+            if self._key[0] == self._now():
                 self._begin()
             else:
                 self.forget()
@@ -210,8 +214,7 @@ class View(QStackedWidget):
 
     def show_failure(self, error: str):
         self.show_empty("warning", "This couldn't be measured",
-                        f"Your edits are safe. Close other programs if memory is short, then try again.\n({error})",
-                        can_retry=True)
+                        f"Your edits are safe. {error}", can_retry=True)
 
 
 class NumbersView(QWidget):

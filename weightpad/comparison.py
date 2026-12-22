@@ -15,8 +15,9 @@ from .lease import StoreBusy
 from .models_dialog import make_label, set_role
 from .scoring import AnalysisError
 
-HOW_IT_WORKS = ("Both models answer the same questions side by side. The second one is only read: your edits and both "
-                "models' files stay as they are.")
+HOW_IT_WORKS = ("Both models answer the same questions side by side. What changed, the Map and three of the "
+                "experiments then show how they differ. The second one is only read: your edits and both models' files "
+                "stay as they are, and Undo still brings back your own model's numbers.")
 
 
 class SecondModelDialog(QDialog):
@@ -212,8 +213,8 @@ class ComparisonController(QObject):
         self.store.set_second(second)
         self.refresh()
         self.win.chat.compare.setChecked(True)
-        self.message.emit(f"Comparing with {second.name}. Ask something in the chat, and both models answer.",
-                          "success", 6000)
+        self.message.emit(f"Comparing with {second.name}. Ask both something in the chat, or see how they differ under "
+                          "What changed and Map.", "success", 7000)
 
     def stop(self):
         """Compare with the open model's own original numbers again, once Compare is switched on."""
@@ -232,6 +233,7 @@ class ComparisonController(QObject):
             self.win.chat.second_changed()
             if second is None:
                 self.win.chat.compare.setChecked(False)
+            self.win.center.refresh()
         name = second.name.replace("&", "&&") if second else "original"
         self.win.commands.rename(
             "compare", f"Compare with {name}",

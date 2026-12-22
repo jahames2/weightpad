@@ -19,6 +19,8 @@ are"), the style and the full test instructions. Read only the files the task ne
   `agent_tools`. Keep it that way.
 - `ModelStore.trial()` tries edits and puts everything back. `original_weights()` swaps the original numbers in.
   `second_weights()` does the same with a second model's (`reference.py`), and `compared_weights()` picks the right one.
+- What compares two models takes both names from `names_of()`, and its page sets `COMPARES`. Undo, the marks on changed
+  cells, the strength test and the agents always mean the open model's own original.
 - Whoever uses the model holds a lease (`lease.py`). Long work runs as a `Job` (`jobs.py`), never on the UI thread.
 - Code that hooks into layers works only where `scoring.is_plain(model)` is true.
 - A new experiment is an engine module plus a page built on `experiment_page.py`, a card and a page in

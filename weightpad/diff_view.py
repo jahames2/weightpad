@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
-"""The "What changed" tab: every tensor that differs from the original, and where in it the changes are."""
+"""The "What changed" tab: every tensor that differs from the original, or from a second model if there is one, and
+where in it the changes are."""
 from __future__ import annotations
 
 import math
@@ -15,16 +16,18 @@ from .center_tabs import Measurement, View
 from .charts import HeatGrid
 from .diff import TensorDiff, diff_all_steps, difference_blocks_steps, most_changed_cell
 from .grid_view import Line, friendly_name
+from .reference import Names, names_of
+from .scoring import AnalysisError
 from .stats import show
 
 BLOCK_ROWS, BLOCK_COLS = 24, 64  # of the picture of one tensor
 NAME, COUNT, SHARE, LARGEST, SIZE = range(5)
-COLUMNS = (
+COLUMNS = (  # {0} is what the model is compared with
     ("Tensor", "The table of numbers, and its real name in the model file"),
-    ("Changed", "How many of its numbers differ from the original"),
+    ("Changed", "How many of its numbers differ from {0}"),
     ("Share", "How much of the tensor that is"),
     ("Biggest", "Biggest change: the furthest any single number has moved"),
-    ("Size of change", "All changes together, compared with the size of the original numbers.\n"
+    ("Size of change", "All changes together, next to the size of the numbers in {0}.\n"
                        "100% means the change is as big as the numbers themselves, as when all are set to 0."),
 )
 
@@ -57,20 +60,29 @@ def strength(d: TensorDiff) -> float:
     return math.inf if d.relative is None else d.relative
 
 
-def summary(diffs: list[TensorDiff]) -> str:
+def summary(diffs: list[TensorDiff], names: Names = Names()) -> str:
     """One sentence about the whole model."""
     changed, numbers = [d for d in diffs if d.changed], sum(d.count for d in diffs)
     if not changed:
-        return "Every number is the same as in the original model."
+        return f"Every number is the same as in {names.said('original')}{'' if names.second else ' model'}."
     share = percent_text(sum(d.changed for d in changed) / numbers)
     share = share.replace("<", "less than").replace(">", "more than")
+    if names.second:
+        return (f"{names.start('edited')} differs from {names.said('original')} in {len(changed):,} of "
+                f"{plural(len(diffs), 'tensor')}, {share} of all numbers.")
     return f"You changed {len(changed):,} of {plural(len(diffs), 'tensor')}, {share} of all numbers."
 
 
-def broken_sentence(diffs: list[TensorDiff]) -> str:
+def broken_sentence(diffs: list[TensorDiff], names: Names = Names()) -> str:
     n = sum(d.nonfinite for d in diffs)
-    return (f"{plural(n, 'number')} {'is' if n == 1 else 'are'} now broken (NaN or infinity), which can ruin the "
-            "model's replies. Undo the edit that did it, or restore the tensor.") if n else ""
+    if not n:
+        return ""
+    broken = f"{plural(n, 'number')} {'is' if n == 1 else 'are'}"
+    if names.second:  # not always because of an edit
+        return (f"{broken} broken (NaN or infinity) in {names.said('edited')}, which can ruin its replies. Tools → "
+                "Model health check says more about them.")
+    return (f"{broken} now broken (NaN or infinity), which can ruin the model's replies. Undo the edit that did it, or "
+            "restore the tensor.")
 
 
 # --------------------------------------------------------------------------- table
@@ -78,6 +90,7 @@ class ChangesModel(QAbstractTableModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.rows: list[TensorDiff] = []
+        self.names = Names()
         self.outdated = False  # the numbers have changed since; shown dimmed until they are measured again
         self._order = (SIZE, Qt.DescendingOrder)
 
@@ -123,7 +136,7 @@ class ChangesModel(QAbstractTableModel):
             if role == Qt.DisplayRole:
                 return COLUMNS[section][0]
             if role == Qt.ToolTipRole:
-                return f"{COLUMNS[section][1]}\nClick to sort"
+                return f"{COLUMNS[section][1].format(self.names.said('original'))}\nClick to sort"
             if role == Qt.TextAlignmentRole:
                 return int(Qt.AlignVCenter | (Qt.AlignLeft if section in (NAME, SIZE) else Qt.AlignRight))
             if role == Qt.InitialSortOrderRole:
@@ -142,7 +155,7 @@ class ChangesModel(QAbstractTableModel):
             if d.largest is not None:
                 lines.append(f"Biggest change: {show(d.largest)}")
             if d.nonfinite:
-                lines.append(broken_sentence([d]))
+                lines.append(broken_sentence([d], self.names))
             return "\n".join(lines)
         return None
 
@@ -304,6 +317,7 @@ class DiffView(View):
         self.selected: str | None = None
         self._shown = None                       # the result that is in the table
         self._drawn = None                       # and the one in the picture
+        self._against = None                     # the second model that both are about
 
         self.sentence, self.hint = QLabel(), QLabel()
         self.sentence.setProperty("role", "title")
@@ -319,7 +333,7 @@ class DiffView(View):
         self.detail.setProperty("role", "card")
         self.where = Line()
         self.where.setProperty("role", "title")
-        self.legend = QLabel("Orange went up, blue went down. Click a block to go to its numbers.")
+        self.legend = QLabel()
         self.legend.setProperty("role", "muted")
         self.legend.setWordWrap(True)
         self.open_btn = QPushButton("Open tensor")
@@ -361,12 +375,24 @@ class DiffView(View):
         lay.addLayout(head)
         lay.addWidget(self.split, 1)
 
-        self._fit()
+        self._name_sides()
         self.setFocusProxy(self.table)
         self.changes.changed.connect(self.refresh)
         self.places.changed.connect(self._show_places)
 
     HINT = "Click to go there"
+
+    @property
+    def names(self) -> Names:
+        return self.table.changes.names
+
+    def _name_sides(self):
+        """Say what the model is compared with."""
+        self.table.changes.names = names_of(self.store)
+        self._colors = "Orange went up, blue went down." if not self.names.second else (
+            f"Orange is higher than in {self.names.said('original')}, blue is lower.")
+        self.legend.setText(f"{self._colors} Click a block to go to its numbers.")
+        self._fit()
 
     def _fit(self):
         """Give the picture itself at least four lines of height; below that nothing can be told from it. In a low
@@ -385,7 +411,7 @@ class DiffView(View):
 
         show = needed(title + explained) <= room
         self.legend.setVisible(show)
-        self.picture.click_hint = self.HINT if show else f"Orange went up, blue went down. {self.HINT}"
+        self.picture.click_hint = self.HINT if show else f"{self._colors} {self.HINT}"
         self.detail.setMinimumHeight(needed(title + explained if show else title))  # the wrapped text counts too
 
     def resizeEvent(self, ev):
@@ -415,6 +441,11 @@ class DiffView(View):
             self.show_no_model("diff", "Choose a model with Models in the toolbar. "
                                "What you change in it will be listed here.")
             return
+        if self._against is not self.store.second:  # what is there says nothing about this comparison
+            self._shown = self._drawn = None
+            self.table.changes.set_rows([])
+            self._against = self.store.second
+        self._name_sides()
         m = self.changes
         m.want("changes", self._measure)
         if m.ready:
@@ -431,15 +462,15 @@ class DiffView(View):
             self.show_empty("diff", m.status("Measuring what changed"))
 
     def _measure(self):
-        return diff_all_steps(self.store)
+        return diff_all_steps(self.store, second=self.store.second)
 
     def _show_result(self, diffs):
         changed = [d for d in diffs if d.changed]
         if self._shown is not diffs or self.table.changes.outdated:
             self._shown = diffs
             self.table.changes.set_rows(changed)
-            self.sentence.setText(summary(diffs))
-            broken = broken_sentence(changed)
+            self.sentence.setText(summary(diffs, self.names))
+            broken = broken_sentence(changed, self.names)
             self._hint(broken or "Select a row to see where it changed. Double-click to open it.",
                        "danger" if broken else "muted")
         if changed:
@@ -447,6 +478,11 @@ class DiffView(View):
             self._show_places()
             return
         n = len(self.store.edits)
+        if self.names.second:
+            self.show_empty("diff", "No difference",
+                            f"Every number in {self.names.said('edited')} is the same as in "
+                            f"{self.names.said('original')}.")
+            return
         self.show_empty("diff", "Nothing has changed",
                         f"Your {plural(n, 'edit')} left every number as it was." if n else
                         "Every number is the same as in the original model.\n"
@@ -483,9 +519,10 @@ class DiffView(View):
             return
         name = self.table.changes.rows[self.table.currentIndex().row()].name
         self.where.setText(f"Where it changed: {friendly_name(name)}")
-        self.places.want(name, lambda: difference_blocks_steps(self.store, name, BLOCK_ROWS, BLOCK_COLS))
+        self.places.want(name, lambda: difference_blocks_steps(self.store, name, BLOCK_ROWS, BLOCK_COLS,
+                                                               self.store.second))
         if not self.places.ready:
-            text = f"This picture couldn't be made. ({self.places.error})" if self.places.error else (
+            text = f"This picture couldn't be made. {self.places.error}" if self.places.error else (
                 self.places.status("Looking for the changes"))
             self._clear_picture(text)
         elif self._drawn is not self.places.result:
@@ -514,7 +551,12 @@ class DiffView(View):
         grid = self._drawn
         if grid is not None and self.places.ready:
             cells = grid.cell_range(*divmod(i, grid.cols))
-            self.go_to_cell.emit(grid.name, *most_changed_cell(self.store, grid.name, cells))
+            try:
+                cell = most_changed_cell(self.store, grid.name, cells, self.store.second)
+            except AnalysisError as ex:  # the second model's files are gone
+                self._clear_picture(ex.user_message)
+                return
+            self.go_to_cell.emit(grid.name, *cell)
 
 
 def _span(word: str, start: int, end: int) -> str:

@@ -23,6 +23,7 @@ from .diff_view import plural, size_text, strength
 from .experiment_page import fingerprint
 from .grid_view import friendly_name
 from .model_store import is_norm, layer_of
+from .reference import Names, names_of
 from .stats import show
 
 PAD = 12
@@ -131,6 +132,7 @@ class MapChart(Chart):
         self.diffs: dict[str, TensorDiff] | None = None  # None: not measured yet
         self.scores: dict[int, float | None] | None = None
         self.current: str | None = None
+        self.sides = Names()
         self.outdated = False
         self._lines: list[list[int]] = []
         super().__init__(empty_text="This model has no tensors.", click_hint="Click to open it", **kw)
@@ -145,10 +147,10 @@ class MapChart(Chart):
         self.diffs, self._cursor = None, None
         self._changed()
 
-    def show_changes(self, diffs: dict[str, TensorDiff] | None, outdated: bool = False):
+    def show_changes(self, diffs: dict[str, TensorDiff] | None, outdated: bool = False, sides: Names = Names()):
         """`outdated` fades the colours that are there until new ones arrive."""
-        if diffs is not self.diffs or outdated != self.outdated:
-            self.diffs, self.outdated = diffs, outdated
+        if diffs is not self.diffs or outdated != self.outdated or sides != self.sides:
+            self.diffs, self.outdated, self.sides = diffs, outdated, sides
             self._forget()
             self._describe()
 
@@ -171,12 +173,13 @@ class MapChart(Chart):
             return [(None, "", "being measured…")]
         d = self.diffs[name]
         if not d.changed:
-            return [(None, "", "not changed")]
-        rows = [("edited", "All" if d.changed == d.count else f"{d.changed:,} of {d.count:,}", "numbers changed")]
-        size = size_text(d)
-        rows.append((None, "", "the original was all 0") if size == "was all 0" else
-                    (None, size if size != "broken" else "", "away from the original" if size != "broken" else
-                     "it can't be measured how far"))
+            return [(None, "", f"the same as in {self.sides.said('original')}" if self.sides.second else "not changed")]
+        rows = [("edited", "All" if d.changed == d.count else f"{d.changed:,} of {d.count:,}",
+                 "numbers differ" if self.sides.second else "numbers changed")]
+        size, other = size_text(d), self.sides.said("original")
+        rows.append((None, "", f"in {other} it is all 0" if self.sides.second else "the original was all 0")
+                    if size == "was all 0" else (None, "", "it can't be measured how far") if size == "broken" else
+                    (None, size, f"away from {other}"))
         if d.nonfinite:
             rows.append(("danger", f"{d.nonfinite:,}", "now broken (NaN or infinity)"))
         return rows
@@ -204,7 +207,8 @@ class MapChart(Chart):
     def summary(self):
         text = f"Map of {plural(self.count(), 'tensor')} in {plural(len(self.layout_.layers), 'layer')}."
         if self.diffs is not None and not self.outdated:
-            text += f" {sum(d.changed > 0 for d in self.diffs.values()):,} changed."
+            text += (f" {sum(d.changed > 0 for d in self.diffs.values()):,} "
+                     + (f"differ from {self.sides.said('original')}." if self.sides.second else "changed."))
         return text
 
     # --- where they are
@@ -494,6 +498,7 @@ class ModelMap(View):
         self._scores: dict[int, float | None] | None = None
         self._scored_at = None  # the numbers the scores are about
         self._diffs = None    # what the chart shows, and the list it was made from
+        self._against = None  # the second model it is about
 
         self.sentence = QLabel()
         self.sentence.setProperty("role", "title")
@@ -586,7 +591,9 @@ class ModelMap(View):
 
     # -------------------------------------------------------------------- changes
     def _show_changes(self):
-        m = self.changes
+        if self._against is not self.store.second:  # what is there says nothing about this comparison
+            self._against, self._diffs = self.store.second, None
+        m, names = self.changes, names_of(self.store)
         m.want("changes", self._measure)
         if m.error:
             self.show_failure(m.error)
@@ -594,22 +601,22 @@ class ModelMap(View):
         if m.ready and (self._diffs is None or self._diffs[0] is not m.result):
             self._diffs = m.result, {d.name: d for d in m.result}
         self.chart.show_scores(None)
-        self.chart.show_changes(self._diffs[1] if self._diffs else None, outdated=not m.ready)
+        self.chart.show_changes(self._diffs[1] if self._diffs else None, outdated=not m.ready, sides=names)
         broken = False
         if m.ready:
             changed = [d for d in m.result if d.changed]
             broken = any(d.nonfinite for d in changed)
-            self.sentence.setText(where_changed(changed, len(m.result)))
+            self.sentence.setText(where_changed(changed, len(m.result), names))
         else:
             self.sentence.setText(m.status("Measuring what changed"))
         self.hint.setText("Text goes in at the top and passes through every layer on its way down. "
                           "Each tile is one table of numbers.")
-        self.legend.set_items([("text", 0, "Moved from the original:"), ("change", 0.0, "not at all"),
+        self.legend.set_items([("text", 0, f"Moved from {names.said('original')}:"), ("change", 0.0, "not at all"),
                                *(("change", share, text) for _limit, share, text in STEPS),
                                *([("broken", 0.45, "holds broken numbers")] if broken else [])])
 
     def _measure(self):
-        return diff_all_steps(self.store)
+        return diff_all_steps(self.store, second=self.store.second)
 
     # ----------------------------------------------------------------- importance
     def _show_scores(self):
@@ -649,12 +656,15 @@ def _layers(layers: list[int]) -> str:
     return f"{len(layers)} different layers"
 
 
-def where_changed(changed: list[TensorDiff], total: int) -> str:
+def where_changed(changed: list[TensorDiff], total: int, names: Names = Names()) -> str:
+    if not changed and names.second:
+        return f"No difference: every number is the same as in {names.said('original')}."
     if not changed:
         return "Nothing has changed: this is the original model."
     layers = {layer_of(d.name) for d in changed}
     inside = [layer for layer in layers if layer is not None]
-    text = f"{len(changed):,} of {plural(total, 'tensor')} changed"
+    text = f"{len(changed):,} of {plural(total, 'tensor')} " + (
+        f"{'differs' if len(changed) == 1 else 'differ'} from {names.said('original')}" if names.second else "changed")
     if inside:
         text += f", in {_layers(inside)}" + (" and outside the layers" if None in layers else "")
     return text + "."

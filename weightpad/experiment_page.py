@@ -4,7 +4,7 @@
 
 A page first shows its settings. Start times one small step, so that a long run can be announced and asked
 about, then runs the experiment as a background job with progress and Stop, then shows the result. Results stay
-until the model changes; when only the edits changed, a quiet note says so.
+until the model changes; when only the edits or the second model changed, a quiet note says so.
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from .charts import Chart
 from .edits import EditError
 from .jobs import Job
 from .lease import StoreBusy
+from .reference import names_of
 from .scoring import AnalysisError
 
 LONG = 60  # seconds; from here on, ask before starting
@@ -242,6 +243,7 @@ class ExperimentPage(QWidget):
     _live = Signal(object, object)  # job, something finished; carries it from the job's thread to this one
 
     TITLE = LEAD = START = REASON = ""
+    COMPARES = False             # with the second model, if there is one, or else with the original numbers
     _ready = False               # subclasses call finish_setup() when all their widgets exist
 
     # --- for subclasses
@@ -294,7 +296,7 @@ class ExperimentPage(QWidget):
         self.locked: str | None = None
         self.job: Job | None = None
         self.settings = None          # of the run that is going on, or of the last one
-        self._tested = ""             # the edits the result belongs to
+        self._tested = "", ""         # the edits and the second model that the result belongs to
         self._model = None            # weak reference to the model the page was built for
         self._edits_before: list = []
         self._expected = 0.0
@@ -327,8 +329,7 @@ class ExperimentPage(QWidget):
         self.setup, self.setup_box = card()
         self.results, self.result_box = group()
         self.result_box.setSpacing(12)
-        self.stale = text_label("Your edits have changed since this run. Run it again to see what they do now.",
-                                "muted")
+        self.stale = text_label("", "muted")
         self.stale.hide()
         again = QHBoxLayout()
         again.setSpacing(GAP)
@@ -410,7 +411,16 @@ class ExperimentPage(QWidget):
 
     @property
     def is_stale(self) -> bool:
-        return self.result is not None and self._tested != fingerprint(self.store)
+        return self.result is not None and self._tested != self._now()
+
+    def _now(self) -> tuple[str, str]:
+        return fingerprint(self.store), self.store.second.key if self.COMPARES and self.store.second else ""
+
+    def _stale_text(self) -> str:
+        if self._tested[1] == self._now()[1]:
+            return "Your edits have changed since this run. Run it again to see what they do now."
+        return ("This run compared your model with something else. Run it again to compare it with "
+                f"{names_of(self.store).said('original')}.")
 
     def status(self) -> str:
         """One line for the landing page."""
@@ -448,7 +458,7 @@ class ExperimentPage(QWidget):
 
         if self._start_job("running", work, f"Starting. This takes {duration_text(self._expected)}."):
             self.result = None
-            self._tested = fingerprint(self.store)
+            self._tested = self._now()
             self._started = time.monotonic()
             self.begin(settings)
             self._update()
@@ -601,6 +611,7 @@ class ExperimentPage(QWidget):
         if not self._ready:
             return
         state, reason = self.state, self.why_not()
+        self.lead.setText(self.lead_text())
         self.lead.setVisible(state in ("setup", "timing", "confirm"))
         self.setup.setVisible(state in ("setup", "timing", "confirm"))
         self.setup.setEnabled(state == "setup")
@@ -615,6 +626,7 @@ class ExperimentPage(QWidget):
         self.stop_button.setEnabled(not (self.job and self.job.cancelled))
         self.results.setVisible(state in ("running", "results"))
         self.again_button.setVisible(state == "results")
+        self.stale.setText(self._stale_text())
         self.stale.setVisible(state == "results" and self.is_stale)
         self.last_button.setVisible(state == "setup" and self.result is not None)
         blocked = reason or (self.locked if state == "setup" else None)
@@ -626,6 +638,14 @@ class ExperimentPage(QWidget):
     def describe(self) -> str:
         """What Start will do with the settings as they are."""
         return ""
+
+    def lead_text(self) -> str:
+        return self.LEAD
+
+    def alone(self) -> str:
+        """For a test of the open model only: says so if there is a second one, to go behind another sentence."""
+        names = names_of(self.store)
+        return f" {names.start('original')} plays no part in this test." if names.second else ""
 
     def _on_theme(self, _name):
         retint(self)

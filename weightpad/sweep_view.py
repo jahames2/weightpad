@@ -89,6 +89,11 @@ def set_sweep_axes(chart: LineChart, result: SweepResult, values: list[float]):
                    reference=(result.baseline.score.perplexity, "Without this edit"))
 
 
+def original_title(store) -> str:
+    """What to call the open model without its edits. "Original" alone could be taken for the second model."""
+    return "Original model" if store.second is None else "The open model without edits"
+
+
 def fill_sweep_chart(chart: LineChart, result: SweepResult):
     """Used by the page and by the report."""
     set_sweep_axes(chart, result, [p.value for p in result.points])
@@ -262,7 +267,8 @@ class SweepPage(ExperimentPage):
         place = f"the {place}" if place == "whole model" else place
         text = (f"{k} strength{'' if k == 1 else 's'} on {place}: {n:,} numbers, "
                 f"{n / total:.1%} of the model.")
-        return text + (" The small norm tables are left alone: they are too sensitive." if left_out else "")
+        text += " The small norm tables are left alone: they are too sensitive." if left_out else ""
+        return text + self.alone()
 
     # --- result
     def _build_results(self):
@@ -350,7 +356,7 @@ class SweepPage(ExperimentPage):
             else f"At this strength: {score_text(point.score.perplexity)}."))
         self.replies.setVisible(bool(result.prompts))
         if result.prompts:
-            self.replies.first.show_reply("Original model", result.original_replies[0])
+            self.replies.first.show_reply(original_title(self.store), result.original_replies[0])
             self.replies.second.show_reply(f"At {at}", point.replies[0] if point.replies else None)
         self.details.show()
         self.update_buttons()

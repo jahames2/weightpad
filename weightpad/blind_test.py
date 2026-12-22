@@ -4,6 +4,8 @@
 
 Both models answer the same prompts in the same way, always picking their favourite next word, so every
 difference comes from the edits and none from luck. A coin flip per round decides which reply comes first.
+
+If there is a second model, it takes the place of the original, and the open model needs no edits.
 """
 from __future__ import annotations
 
@@ -12,6 +14,7 @@ import random
 from dataclasses import asdict, dataclass, field
 
 from .diff import Cancelled, check_cancel
+from .reference import Names, names_of
 from .scoring import AnalysisError, cant_score, using
 from .sweep import reply_seconds, write_reply
 
@@ -57,6 +60,7 @@ class BlindTest:
     seed: int
     rounds: list[Round] = field(default_factory=list)
     cancelled: bool = False  # stopped early: the rounds are those with both replies
+    names: Names = Names()
 
     def to_play(self) -> list[Round]:
         return [r for r in self.rounds if not r.same]
@@ -82,9 +86,10 @@ def why_not(store) -> str | None:
     reason = cant_score(store)
     if reason:
         return reason
-    if not any(store.is_changed(name) for name in store.edited_names()):
+    if store.second is None and not any(store.is_changed(name) for name in store.edited_names()):
         return ("This test compares your edited model with the original, and right now they are the same. "
-                "Change some numbers first, for example with Bulk tools, then come back.")
+                "Change some numbers first, for example with Bulk tools, then come back. Or choose a second model with "
+                "View → Compare with another model.")
     return None
 
 
@@ -100,13 +105,17 @@ def check_prompts(prompts: list[str]) -> list[str]:
 def run_blind_test(store, prompts: list[str], seed: int, lease=None, reply_tokens: int = REPLY_TOKENS,
                    progress=None, cancel=None) -> BlindTest:
     """Have both models answer every prompt. When cancel() returns True, the finished rounds are kept."""
-    prompts, coin, result = check_prompts(prompts), random.Random(seed), BlindTest(seed)
+    prompts, coin, result = check_prompts(prompts), random.Random(seed), BlindTest(seed, names=names_of(store))
     order = [coin.random() < 0.5 for _ in prompts]
     with using(store, lease, "Two models are answering for the blind taste test…") as held:
         reason = why_not(store)
         if reason:
             raise AnalysisError(reason)
         total, done, edited = 2 * len(prompts), 0, []
+
+        def bring_in(_done, _of, _text):
+            if progress:
+                progress(done, total, "Bringing in the other model")
 
         def answer(prompt: str) -> str:
             nonlocal done
@@ -120,7 +129,7 @@ def run_blind_test(store, prompts: list[str], seed: int, lease=None, reply_token
         try:
             for prompt in prompts:
                 edited.append(answer(prompt))
-            with store.original_weights(held):
+            with store.compared_weights(held, bring_in, cancel):
                 for prompt, text, first in zip(prompts, edited, order):
                     result.rounds.append(Round(prompt, text, answer(prompt), first))
         except Cancelled:
@@ -147,14 +156,17 @@ def chance_of(right: int, guesses: int) -> float:
 
 def verdict(test: BlindTest) -> Verdict:
     """What the guesses show, without claiming more than so few rounds can prove."""
+    names = test.names
     if not test.to_play():
-        return Verdict("No difference to find", "Both models wrote exactly the same replies. For these prompts your "
-                       "edits make no visible difference.", 0, 0, None)
+        return Verdict("No difference to find", "Both models wrote exactly the same replies. " + (
+            f"With these prompts nobody can tell {names.said('edited')} from {names.said('original')}." if names.second
+            else "For these prompts your edits make no visible difference."), 0, 0, None)
     guessed = [r for r in test.to_play() if r.guess in (FIRST, SECOND)]
     n, right = len(guessed), sum(r.right for r in guessed)
     if not n:
-        return Verdict("You couldn't tell them apart", "You didn't pick a reply in any round. The edited model still "
-                       "sounds much like the original.", 0, 0, None)
+        return Verdict("You couldn't tell them apart", "You didn't pick a reply in any round. " + (
+            f"{names.start('edited')} sounds much like {names.said('original')}." if names.second else
+            "The edited model still sounds much like the original."), 0, 0, None)
     chance = chance_of(right, n)
     title = f"{right} of {n} right"
     often = f"in about {max(1, round(chance * 100))} of 100 tries"
@@ -164,8 +176,10 @@ def verdict(test: BlindTest) -> Verdict:
         text = (f"Every guess was right, but with so few that isn't proof: luck alone does this well {often}. "
                 f"{MOST} right out of {MOST} would be convincing.")
     elif not right and n >= FEWEST:
-        text = ("You took the original for the edited model every time. That can be bad luck, or your edits changed "
-                "the replies in a way you like better. It isn't proof that you can tell them apart.")
+        text = (f"You took {names.said('original')} for {names.said('edited')} every time. That can be bad luck, or it "
+                "wrote what you expected of the other one." if names.second else
+                "You took the original for the edited model every time. That can be bad luck, or your edits changed "
+                "the replies in a way you like better.") + " It isn't proof that you can tell them apart."
     else:
         text = f"That is no better than guessing: luck alone does at least this well {often}."
     return Verdict(title, text, right, n, chance)

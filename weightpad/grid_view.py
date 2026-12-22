@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QDia
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton, QStackedWidget,
                                QStyledItemDelegate, QTableView, QVBoxLayout, QWidget)
 
-from . import icons, theme
+from . import icons, system, theme
 from .edits import FLOAT32_MAX
 from .widgets import OPENING, OPENING_TEXT, ElidedLabel, EmptyState
 
@@ -1188,7 +1188,7 @@ class TensorGrid(QTableView):
             if text is None:
                 m.addSeparator()
                 continue
-            a = QAction(icons.icon(icon), text + (f"\t{keys}" if keys else ""), m)
+            a = QAction(icons.icon(icon), text + (f"\t{system.keys(keys)}" if keys else ""), m)
             a.triggered.connect(slot)
             a.setEnabled(on and not (edits and self.locked))
             if edits and self.locked:

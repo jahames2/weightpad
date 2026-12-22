@@ -4,10 +4,10 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QLabel, QPushButton
 
-from weightpad import support, support_view
+from weightpad import support, support_view, system
 
 from window_helpers import *  # noqa: F403
 
@@ -74,7 +74,7 @@ def test_card_at_every_start_whatever_was_clicked_before(make_window, opened, li
         card.start_btn.click()
         assert not card.isVisible()
         w.close()
-    assert not [k for k in QSettings("weightpad", "weightpad").allKeys() if "support" in k or "donat" in k]
+    assert not [k for k in system.settings().allKeys() if "support" in k or "donat" in k]
 
 
 @pytest.mark.qt_smoke
@@ -121,7 +121,7 @@ def test_card_can_be_used_with_the_keyboard_only(make_window, qtbot, opened, lin
 
 @pytest.mark.qt_smoke
 def test_last_model_loads_behind_the_card(make_window, qtbot, tiny_model):
-    QSettings("weightpad", "weightpad").setValue("last_model", tiny_model)
+    system.settings().setValue("last_model", tiny_model)
     w = make_window(autoload=True)
     assert w.start_card.isVisible() and w.loader is not None
     qtbot.waitUntil(lambda: w.store.loaded, timeout=30000)
@@ -130,7 +130,7 @@ def test_last_model_loads_behind_the_card(make_window, qtbot, tiny_model):
 
 @pytest.mark.qt_smoke
 def test_first_launch_shows_tour_then_card_then_models(make_window, qtbot, env):
-    QSettings("weightpad", "weightpad").setValue("ui/welcome_done", False)
+    system.settings().setValue("ui/welcome_done", False)
     w = make_window(autoload=True)
     assert w.welcome.isVisible() and not w.start_card.isVisible()
     w.welcome.ok_btn.click()

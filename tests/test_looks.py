@@ -6,9 +6,9 @@ import math
 import pytest
 
 pytest.importorskip("pytestqt")
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 
-from weightpad import theme
+from weightpad import system, theme
 
 from test_main_window import isolated_settings, large_text, load_tiny  # noqa: F401  (fixtures)
 
@@ -92,7 +92,7 @@ def test_the_welcome_card_does_not_scroll_when_there_is_room(make_window, qapp):
     f.setPointSizeF(10)
     qapp.setFont(f)
     try:
-        QSettings("weightpad", "weightpad").setValue("ui/welcome_done", True)
+        system.settings().setValue("ui/welcome_done", True)
         w = make_window()
         w.grab()  # lays out the hidden card too, at a size that is too small for it
         w.a_welcome.trigger()

@@ -2,6 +2,14 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.3.0 — 2026-12-22
+
+- **WeightPad runs on Windows.** Double-click `WeightPad.bat`: it sets everything up the first time, offers to
+  install Python if there is none, and can add WeightPad to the Start menu.
+- **WeightPad runs on Macs with an Apple chip.** Double-click `WeightPad.command`.
+- Reports leave out Windows folder names too, so your user name doesn't end up in them.
+- Both systems are new and only tested automatically so far. AI agents can't connect on Windows yet.
+
 ## 0.2.1 — 2026-12-22
 
 - A plugin for Claude Code: open a model, then tell Claude what to do with it. It finds WeightPad by itself,

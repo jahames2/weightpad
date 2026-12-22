@@ -8,6 +8,7 @@ import gc
 import json
 import shutil
 import socket
+import sys
 import tempfile
 from pathlib import Path
 
@@ -30,6 +31,8 @@ RUN = "weightpad"
 @pytest.fixture(autouse=True)
 def runtime(monkeypatch):
     """A private runtime folder with a short path: socket paths can't be longer than about 100 characters."""
+    if sys.platform == "win32":
+        pytest.skip("agents can't connect on Windows yet")
     gc.collect()  # what is left of earlier windows must go on this thread, not on whichever collects next
     folder = Path(tempfile.mkdtemp(prefix="wp-"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(folder))

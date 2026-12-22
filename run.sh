@@ -9,7 +9,14 @@
 # Always "python -m pip", never .venv/bin/pip: scripts in .venv/bin stop working when the folder moves.
 set -u
 
-here=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd -P) && cd -- "$here" || exit 1
+script=$0
+while [ -L "$script" ]; do   # started through a link; older Macs have no "readlink -f"
+  link=$(readlink -- "$script")
+  case $link in /*) script=$link ;; *) script=$(dirname -- "$script")/$link ;; esac
+done
+here=$(cd -- "$(dirname -- "$script")" && pwd -P) && cd -- "$here" || exit 1
+mac=
+[ "${OSTYPE#darwin}" = "$OSTYPE" ] || mac=yes
 venv_python=.venv/bin/python
 unfinished=.venv/.weightpad-unfinished   # exists while .venv is being changed; left behind = interrupted
 installed=.venv/.weightpad-installed     # fingerprint of the package lists that were installed
@@ -57,6 +64,7 @@ package_command() {
   if command -v apt-get >/dev/null; then echo "sudo apt install $1"
   elif command -v dnf >/dev/null; then echo "sudo dnf install $2"
   elif command -v pacman >/dev/null; then echo "sudo pacman -S $3"
+  elif [ -n "$mac" ] && command -v brew >/dev/null; then echo "brew install python@3.13"
   fi
 }
 
@@ -70,6 +78,9 @@ find_python() {
   if [ -z "$python" ]; then
     version=$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)
     command=$(package_command "python3.11 python3.11-venv" "python3.12" "python")
+    [ -z "$mac" ] || [ -n "$command" ] || fail \
+      "WeightPad needs Python $min_python or newer${version:+, and this Mac has Python $version}." \
+      "Get it from https://www.python.org/downloads/ and install it, then start WeightPad again."
     fail "WeightPad needs Python $min_python or newer${version:+, and this computer has Python $version}." \
       "Install it with:" "" "    ${command:-$other python3)}" "" \
       "then run ./run.sh again. If that package can't be found, your Linux version is too old for it;" \
@@ -107,8 +118,10 @@ pip_install() {
 }
 
 # install_packages [pip options]: torch from the CPU-only index, then everything else from PyPI.
+# For a Mac there is only one build of torch, and that one is on PyPI.
 install_packages() {
   local torch
+  if [ -n "$mac" ]; then pip_install -r requirements.txt "$@"; return; fi
   # --no-deps: the small packages torch needs come from PyPI in the second step
   pip_install "$(grep '^torch' requirements.txt)" --no-deps --index-url https://download.pytorch.org/whl/cpu "$@" ||
     return 1
@@ -125,6 +138,10 @@ setup() {
   fi
   if ready; then exec 9<&-; return; fi   # it finished while we were looking
 
+  if [ -n "$mac" ] && [ "$(uname -m)" = x86_64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
+    fail "WeightPad needs a Mac with an Apple chip (M1 or newer)." \
+      "PyTorch, which it is built on, no longer comes in a version for Macs with an Intel chip."
+  fi
   [ -w . ] || fail "WeightPad can't write to its own folder, $here." \
     "Move the folder somewhere inside your home folder and run ./run.sh there."
   trap 'printf "\nSetup was stopped. Run ./run.sh again to finish it.\n" >&2; exit 130' INT TERM HUP
@@ -209,6 +226,8 @@ write_menu_entry() {
 }
 
 install_desktop() {
+  [ -z "$mac" ] || fail "This makes an entry for a Linux app menu." \
+    "On a Mac, double-click WeightPad.command. You can keep it in the Dock, on the right side."
   case $here in *$'\n'*) fail "This folder's name contains a line break, which app menus can't handle. Rename it first." ;; esac
   write_menu_entry || fail "The menu entry couldn't be written to $data_home."
   say "WeightPad is now in your app menu. If you don't see it yet, log out and back in." \

@@ -6,11 +6,11 @@ import threading
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QMessageBox, QPushButton
 from test_models import CFG, fake_cached_repo, index_of, isolated, make_folder, shard  # noqa: F401
 
-from weightpad import models, models_dialog, theme
+from weightpad import models, models_dialog, system, theme
 from weightpad.models import HubInfo, Source, SourceError
 from weightpad.models_dialog import DownloadJob, ModelsDialog, SaveModelDialog, how_to_use
 
@@ -128,7 +128,7 @@ def test_one_remembered_model_survives_a_restart(dialog, isolated):  # noqa: F81
     """QSettings gives a list with one entry back as plain text."""
     g = isolated / "own.gguf"
     g.write_bytes(b"GGUF")
-    QSettings("weightpad", "weightpad").setValue(models_dialog.RECENT_KEY, str(g))
+    system.settings().setValue(models_dialog.RECENT_KEY, str(g))
     assert [m.model_id for m in models_dialog.recent_models(set())] == [str(g)]
 
 

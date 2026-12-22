@@ -4,19 +4,20 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import threading
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QObject, QProcess, QProcessEnvironment, QSettings, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QFile, QObject, QProcess, QProcessEnvironment, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QBoxLayout, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog,
                                QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton,
                                QRadioButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget)
 
-from . import gguf_export, icons, models, theme
+from . import gguf_export, icons, models, system, theme
 from .models import Fit, HubInfo, LocalModel, Source, SourceError, gb
 from .saving import recover, replace_problem
 
@@ -26,7 +27,7 @@ MODEL_FILE_FILTER = "Model files (*.gguf config.json *.safetensors);;All files (
 
 
 def _recent_ids() -> list[str]:
-    saved = QSettings("weightpad", "weightpad").value(RECENT_KEY, []) or []
+    saved = system.settings().value(RECENT_KEY, []) or []
     return [saved] if isinstance(saved, str) else list(saved)  # a list of one comes back as plain text
 
 
@@ -38,11 +39,11 @@ def remember_recent(model_id: str) -> None:
     except SourceError:
         return
     recent = [m for m in _recent_ids() if m != model_id]
-    QSettings("weightpad", "weightpad").setValue(RECENT_KEY, [model_id] + recent[:9])
+    system.settings().setValue(RECENT_KEY, [model_id] + recent[:9])
 
 
 def forget_recent(model_id: str) -> None:
-    QSettings("weightpad", "weightpad").setValue(RECENT_KEY, [m for m in _recent_ids() if m != model_id])
+    system.settings().setValue(RECENT_KEY, [m for m in _recent_ids() if m != model_id])
 
 
 def recent_models(exclude: set[str]) -> list[LocalModel]:
@@ -144,7 +145,7 @@ class DownloadJob(QObject):
         env = QProcessEnvironment.systemEnvironment()
         # The child must import this same weightpad package, wherever it is installed.
         pkg_parent = str(Path(__file__).resolve().parents[1])
-        env.insert("PYTHONPATH", pkg_parent + (":" + env.value("PYTHONPATH") if env.value("PYTHONPATH") else ""))
+        env.insert("PYTHONPATH", pkg_parent + (os.pathsep + env.value("PYTHONPATH") if env.value("PYTHONPATH") else ""))
         self.proc.setProcessEnvironment(env)
         self.timer.start()
         self._poll()
@@ -1008,7 +1009,7 @@ FOLDER_USE = "Python and Hugging Face tools, or WeightPad"
 
 def safe_name(text: str) -> str:
     n = re.sub(r"[^\w.+-]+", "-", text.strip()).strip("-.")
-    return n[:80] or "my-model"
+    return system.allowed_name(n[:80].rstrip("-.")) or "my-model"
 
 
 class SaveModelDialog(QDialog):
@@ -1023,7 +1024,7 @@ class SaveModelDialog(QDialog):
         try:
             base = models.parse(store.model_id).display_name
         except SourceError:
-            base = (store.model_id or "model").rstrip("/").split("/")[-1]
+            base = system.last_part(store.model_id or "model")
         base = re.sub(r"\.gguf$", "", base, flags=re.I)
 
         v = QVBoxLayout(self)
@@ -1127,7 +1128,7 @@ class SaveModelDialog(QDialog):
         except OSError as ex:
             return models.friendly_error(ex, str(target)), False
         opened = self.store.model_id or ""
-        if opened.startswith("/") and Path(opened).resolve() == target.resolve():
+        if os.path.isabs(opened) and Path(opened).resolve() == target.resolve():
             return f"This is the model you have open. Saving replaces its original: {what}.", True
         return f"Saving replaces {what}.", True
 

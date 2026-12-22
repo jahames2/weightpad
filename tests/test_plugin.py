@@ -19,6 +19,7 @@ from weightpad.agent_tools import GUIDE, TOOLS
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "weightpad"
 SCRIPT = PLUGIN / "scripts" / "weightpad-mcp"
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="agents can't connect on Windows yet")
 
 
 @pytest.fixture

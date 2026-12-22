@@ -8,12 +8,12 @@ import threading
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QItemSelection, QItemSelectionModel, QPoint, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QItemSelection, QItemSelectionModel, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QProgressBar, QPushButton, QSplitter,
                                QVBoxLayout, QWidget)
 
-from . import __version__, actions, help_dialogs, icons, memory, theme
+from . import __version__, actions, help_dialogs, icons, memory, system, theme
 from .agent_bridge import remember_command
 from .agents_dialog import AgentsController, launch_command
 from .center_tabs import CenterTabs, NumbersView
@@ -70,7 +70,7 @@ class MainWindow(QMainWindow):
         memory.tune_allocator()
         self.store = ModelStore()
         self.closing = False  # waiting for a job to end before the window can close
-        self.settings = QSettings("weightpad", "weightpad")
+        self.settings = system.settings()
         self.setWindowTitle("WeightPad")
 
         # centre: number grid | chat
@@ -596,7 +596,7 @@ def main():
     app.setApplicationVersion(__version__)
     app.setDesktopFileName("weightpad")  # matches the installed weightpad.desktop
     sys.excepthook = report_problem
-    theme.apply(app, QSettings("weightpad", "weightpad").value("ui/theme", "system"))
+    theme.apply(app, system.settings().value("ui/theme", "system"))
     ic = icons.app_icon()
     app.setWindowIcon(ic if not ic.isNull() else QIcon.fromTheme("weightpad"))
     w = MainWindow()

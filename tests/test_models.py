@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QSettings
 
-from weightpad import models
+from weightpad import models, system
 from weightpad.models import GB, Source, SourceError
 
 
@@ -220,7 +220,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path / "home"))
     (tmp_path / "home").mkdir()
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "config"))
-    QSettings("weightpad", "weightpad").clear()
+    system.settings().clear()
     return tmp_path
 
 

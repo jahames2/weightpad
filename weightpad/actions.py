@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu, QSizePolicy, QToolBar, QToolButton, QWidget
 
-from . import icons, theme
+from . import icons, system, theme
 
 NO_MODEL_TIP = "Load a model first"
 
@@ -103,7 +103,7 @@ class Commands:
         for a in self.win.findChildren(QAction):
             if id(a) not in known and not a.shortcut().isEmpty():
                 rows.append((a.shortcut().toString(QKeySequence.NativeText), a.text()))
-        rows += WIDGET_KEYS
+        rows += [(system.keys(k), text) for k, text in WIDGET_KEYS]
         return [(keys, text.replace("&", "").rstrip("…")) for keys, text in rows]
 
 
@@ -334,7 +334,7 @@ def build_toolbar(win):
     win.open_btn = _split_button(win.a_models, om)
     load_btn = _split_button(win.a_load, win.examples_menu)
     for a, short in ((win.a_compare, "Compare"), (win.a_export, "Save model"), (win.a_support, "Support"),
-                     (win.a_palette, "Find anything   Ctrl+K")):
+                     (win.a_palette, system.keys("Find anything   Ctrl+K"))):
         a.setIconText(short)  # menus and the palette keep the full text
     for a in (win.a_models, win.a_load, win.a_export, win.a_save, win.a_tools, win.a_compare, win.a_support,
               win.a_palette):

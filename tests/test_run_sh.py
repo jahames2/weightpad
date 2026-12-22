@@ -2,6 +2,7 @@
 # Copyright (C) 2026 jahames
 """run.sh gets from any broken state to a running app. Nothing is downloaded: `python3` is a wrapper
 that makes real virtual environments with a pretend pip, which "installs" empty packages."""
+import json
 import os
 import shlex
 import shutil
@@ -14,6 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows has WeightPad.bat instead")
 PACKAGES = ["torch", "transformers", "accelerate", "huggingface_hub", "gguf", "numpy", "PySide6"]
 TOOLS = ["bash", "cat", "chmod", "cksum", "cp", "dirname", "find", "flock", "grep", "mkdir", "mv", "readlink", "rm",
          "sed", "sleep", "touch"]
@@ -81,7 +83,7 @@ class Project:
         (self.dir / "weightpad" / "__main__.py").write_text(
             "import os, sys; print('APP', os.path.basename(os.getcwd()), sys.argv[1:])")
         (tmp_path / "fake_pip.py").write_text(FAKE_PIP)
-        for tool in TOOLS:
+        for tool in filter(shutil.which, TOOLS):  # a Mac has no flock
             (self.bin / tool).symlink_to(shutil.which(tool))
         self.stub("python3", FAKE_PYTHON)
         self.stub("apt-get", "#!/bin/bash\n")
@@ -91,7 +93,7 @@ class Project:
         (self.bin / name).chmod(0o755)
 
     def env(self, **extra):
-        return {"PATH": str(self.bin), "HOME": str(self.home), "PIP_LOG": str(self.log), "LC_ALL": "C.UTF-8",
+        return {"PATH": str(self.bin), "HOME": str(self.home), "PIP_LOG": str(self.log), "LC_ALL": "C.UTF-8", "OSTYPE": "linux-gnu",
                 "FAKE_PIP_FILE": str(self.tmp / "fake_pip.py"), **extra}
 
     def run(self, *args, script=None, **env):
@@ -244,6 +246,7 @@ def test_a_short_network_failure_does_not_lead_to_untested_versions(project):
     assert len(calls) == 4 and all("constraints.txt" in c for c in calls[1:])
 
 
+@pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
 def test_two_setups_at_once(project):
     other = subprocess.Popen([str(project.dir / "run.sh")], env=project.env(PIP_HANGS="1"), start_new_session=True,
                              stderr=subprocess.DEVNULL)
@@ -363,3 +366,32 @@ def test_help_changes_nothing(project):
     r = project.run("--help")
     assert r.returncode == 0 and "--install-desktop" in r.stdout and "--remove-desktop" in r.stdout
     assert not (project.dir / ".venv").exists() and project.log.read_text() == ""
+
+
+# ------------------------------------------------------------------------ on a Mac
+def test_mac_gets_torch_from_pypi(project):
+    project.stub("uname", "#!/bin/bash\necho arm64\n")
+    asked = [json.loads(x) for x in project.starts(OSTYPE="darwin24") if x.startswith("[")]
+    assert len(asked) == 1 and "requirements.txt" in asked[0] and "--index-url" not in asked[0]
+
+
+def test_intel_mac_is_told_why(project):
+    project.stub("uname", "#!/bin/bash\necho x86_64\n")
+    r = project.run(OSTYPE="darwin24")
+    assert r.returncode == 1 and "Apple chip" in r.stderr and not project.log.read_text()
+
+
+def test_mac_without_a_new_python(project):
+    project.stub("uname", "#!/bin/bash\necho arm64\n")
+    (project.bin / "apt-get").unlink()
+    r = project.run(OSTYPE="darwin24", OLD_PYTHON="1")
+    assert r.returncode == 1 and "python.org/downloads" in r.stderr and "this Mac has Python 3.9.2" in r.stderr
+    assert "app menu" not in r.stderr
+    assert "WeightPad.command" in project.run("--install-desktop", OSTYPE="darwin24", OLD_PYTHON="").stderr
+
+
+def test_double_click_file_for_macs(project):
+    shutil.copy(ROOT / "WeightPad.command", project.dir)
+    project.starts()
+    r = project.run(script=project.dir / "WeightPad.command")
+    assert r.returncode == 0 and r.stdout.startswith("APP")

@@ -208,13 +208,14 @@ def contrast(a: str | QColor, b: str | QColor) -> float:
 # --------------------------------------------------------------------- stylesheet
 def _qss_icons(theme: str) -> dict[str, str]:
     """Write theme-tinted SVGs for Qt stylesheets (which can't tint images). Returns url("...") texts by name."""
-    import os
     from pathlib import Path
 
+    from . import system
+
     icons = Path(__file__).resolve().parent / "icons"
-    chevron, tick = (icons / "chevron-down.svg").read_text(), (icons / "check.svg").read_text()
+    chevron, tick = (icons / "chevron-down.svg").read_text("utf-8"), (icons / "check.svg").read_text("utf-8")
     tick = tick.replace('stroke-width="1.75"', 'stroke-width="3.5"')  # it is drawn very small
-    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "weightpad" / "qss"
+    base = system.cache_dir() / "qss"
     base.mkdir(parents=True, exist_ok=True)
     out = {}
     for key, src, role in (("down", chevron, "muted"), ("down-off", chevron, "border"),
@@ -223,8 +224,8 @@ def _qss_icons(theme: str) -> dict[str, str]:
         for name, svg in ((key, text), (key.replace("down", "up"), text.replace('d="M6 9l6 6 6-6"',
                                                                                'd="M6 15l6-6 6 6"'))):
             f = base / f"{theme}-{name}.svg"
-            if not f.exists() or f.read_text() != svg:
-                f.write_text(svg)
+            if not f.exists() or f.read_text("utf-8") != svg:
+                f.write_text(svg, "utf-8")
             out[name] = f'url("{f.as_posix()}")'
     return out
 

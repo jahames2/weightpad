@@ -2,7 +2,7 @@
 # Copyright (C) 2026 jahames
 """Reading and writing preset files.
 
-User presets live in the per-user data folder (~/.local/share/weightpad/presets on Linux),
+User presets live in the per-user data folder (system.data_dir()),
 never inside the install folder, so pip or packaged installs work. Example presets ship
 inside the package and are only ever read.
 """
@@ -16,6 +16,7 @@ import unicodedata
 from contextlib import suppress
 from pathlib import Path
 
+from . import system
 from .edits import CELL_MODES, WHOLE_OPS, EditError, is_int, is_number, validate_edits
 from .prompting import LIMITS
 
@@ -54,8 +55,7 @@ class PresetError(ValueError):
 
 
 def user_preset_dir(create: bool = True) -> Path:
-    base = os.environ.get("XDG_DATA_HOME") or os.path.join(Path.home(), ".local", "share")
-    d = Path(base) / "weightpad" / "presets"
+    d = system.data_dir() / "presets"
     if create:
         d.mkdir(parents=True, exist_ok=True)
     return d
@@ -95,15 +95,16 @@ def write_atomic(path, text: str) -> None:
         mode = None
     tmp.unlink(missing_ok=True)
     try:
-        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666 if mode is None else mode & 0o600)
-        with open(fd, "w", encoding="utf-8") as f:
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0),
+                     0o666 if mode is None else mode & 0o600)
+        with open(fd, "w", encoding="utf-8", newline="\n") as f:
             if mode is not None:
-                with suppress(OSError):  # some disks have no permissions
+                with suppress(OSError, AttributeError):  # some disks have no permissions, and Windows works differently
                     os.fchmod(fd, mode)
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        system.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 

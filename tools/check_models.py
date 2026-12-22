@@ -28,7 +28,7 @@ from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from _common import answer_questions, on_error  # noqa: E402
-from weightpad import main as WM, models, models_dialog  # noqa: E402
+from weightpad import main as WM, models, models_dialog, system  # noqa: E402
 
 SMOL = "HuggingFaceTB/SmolLM2-135M-Instruct"
 GGUF_LINK = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF"
@@ -58,7 +58,7 @@ def chat_once(w, text="What is 2+2? Answer briefly."):
 
 app = QApplication(sys.argv)
 QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(TMP / "config"))
-QSettings("weightpad", "weightpad").setValue("ui/welcome_done", True)
+system.settings().setValue("ui/welcome_done", True)
 answer_questions()
 errors = []
 on_error(lambda title, text, details: errors.append((title, text, details[-800:])))

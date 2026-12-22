@@ -23,7 +23,7 @@ Open an issue and tell us:
 
 ## Setting up
 
-You need Linux and Python 3.11 or newer.
+You need Python 3.11 or newer. The commands below are for Linux and macOS.
 
 ```bash
 ./run.sh          # the first run sets up .venv, then starts the app
@@ -34,6 +34,7 @@ You need Linux and Python 3.11 or newer.
 
 ```bash
 .venv/bin/python -m pytest -q                        # everything
+.venv/bin/python tools/run_tests.py -j 4             # everything, faster: four files at a time
 .venv/bin/python -m pytest -q tests/test_store.py    # one file
 .venv/bin/python -m pyflakes weightpad tests tools   # finds misspelt names and leftovers
 ```

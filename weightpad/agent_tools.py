@@ -854,7 +854,7 @@ def _save_model(ctx, name, format="gguf"):  # noqa: A002 - the name the agent se
     if problem := saving.replace_problem(target, fmt):
         raise ToolError(problem)
     opened = store.model_id or ""
-    if not new and opened.startswith("/") and Path(opened).resolve() == target.resolve():
+    if not new and os.path.isabs(opened) and Path(opened).resolve() == target.resolve():
         raise ToolError("That is the model that is open now, and saving would replace its original. Choose another "
                         "name.")
     size = gguf_export.estimated_size(store) if fmt == "gguf" else int(store.total_numbers() * 4 + 15e6)

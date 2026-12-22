@@ -23,7 +23,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/weightpad-mcp" --check
 
 ## Installing
 
-WeightPad needs Linux with Python 3.11 or newer. It downloads about 350 MB and uses about 1.4 GB of disk space, all in its own folder. Ask before you install it, and ask where it should go. Then:
+WeightPad needs Python 3.11 or newer, on Linux or a Mac with an Apple chip. (It runs on Windows too, but agents can't connect to it there yet.) It downloads about 350 MB and uses about 1.4 GB of disk space, all in its own folder. Ask before you install it, and ask where it should go. Then:
 
 ```bash
 git clone https://github.com/jahames2/weightpad.git
@@ -31,7 +31,7 @@ cd weightpad
 ./run.sh --install-desktop
 ```
 
-Afterwards the user starts WeightPad from their app menu. In it they pick a model to download, and turn on **Tools → Agents… → Let agents connect**. Run the check again to see what is left.
+On a Mac, leave out `--install-desktop`: the user starts WeightPad by double-clicking `WeightPad.command` in that folder. On Linux they start it from their app menu. In it they pick a model to download, and turn on **Tools → Agents… → Let agents connect**. Run the check again to see what is left.
 
 ## Leave to the user
 

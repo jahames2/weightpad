@@ -26,8 +26,9 @@ from importlib.util import find_spec
 from math import prod
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 
-from . import saving
+from . import saving, system
 
 GB = 1e9
 HF_HOSTS = {"huggingface.co", "www.huggingface.co", "hf.co"}
@@ -119,7 +120,7 @@ def meminfo() -> tuple[int, int] | None:
     """(total, available) memory in bytes, or None if unknown."""
     try:
         vals = {}
-        with open("/proc/meminfo") as f:
+        with open("/proc/meminfo", encoding="ascii") as f:
             for line in f:
                 k, v = line.split(":", 1)
                 vals[k] = int(v.split()[0]) * 1024
@@ -229,10 +230,10 @@ def parse(text: str) -> Source:
     if not t:
         raise SourceError(HOW_TO)
     if t.startswith("file://"):
-        t = unquote(urlparse(t).path)
+        t = url2pathname(urlparse(t).path)
     if t.startswith(("http://", "https://")) or t.split("/")[0] in HF_HOSTS:
         return _parse_url(t if "://" in t else "https://" + t)
-    if t.startswith(("/", "~", "./", "../")):
+    if system.is_path(t):
         return local_source(t)
     # "name/model" always means Hugging Face, even if a folder of that name happens to be here:
     # presets and settings store ids like that. local_twin() finds such a folder, so people can be asked.
@@ -249,7 +250,7 @@ def parse(text: str) -> Source:
 def local_twin(text: str) -> Path | None:
     """The file or folder here whose relative path reads just like a Hugging Face name, if there is one."""
     t = (text or "").strip().strip("'\"").strip()
-    if not t or "://" in t or t.startswith(("/", "~", "./", "../")):
+    if not t or "://" in t or system.is_path(t):
         return None
     p = Path(t)
     return p.resolve() if p.exists() else None
@@ -753,7 +754,7 @@ def _snapshot(repo: str) -> Path | None:
     """The folder a downloaded model is opened from (the files themselves are in blobs/)."""
     base = repo_cache_dir(repo)
     try:
-        commit = (base / "refs" / "main").read_text().strip()
+        commit = (base / "refs" / "main").read_text(encoding="utf-8").strip()
     except (OSError, ValueError):
         return None
     snap = base / "snapshots" / commit
@@ -832,8 +833,12 @@ def library_dir(create: bool = False) -> Path:
 # GGUF files other local-AI apps keep. Only listed and opened, never changed or deleted.
 OTHER_APPS = {
     "LM Studio": ["~/.lmstudio/models", "~/.cache/lm-studio/models"],
-    "GPT4All": ["~/.local/share/nomic.ai/GPT4All"],
-    "Jan": ["~/jan/models", "~/.local/share/Jan/data/models"],
+    "GPT4All": ["~/AppData/Local/nomic.ai/GPT4All"] if system.WINDOWS else
+               ["~/Library/Application Support/nomic.ai/GPT4All"] if system.MAC else
+               ["~/.local/share/nomic.ai/GPT4All"],
+    "Jan": ["~/jan/models"] + (["~/AppData/Roaming/Jan/data/models"] if system.WINDOWS else
+                               ["~/Library/Application Support/Jan/data/models"] if system.MAC else
+                               ["~/.local/share/Jan/data/models"]),
 }
 
 
@@ -855,7 +860,7 @@ class LocalModel:
         """Whether `model_id` is this model or a part of it, so that removing this one would break it."""
         if not model_id:
             return False
-        if model_id.startswith("/"):
+        if os.path.isabs(model_id):
             if not self.path:
                 return False
             p, mine = Path(model_id), Path(self.path)
@@ -884,13 +889,13 @@ def download_progress_bytes(repo: str) -> int:
 
     Finished files in the repo's blobs/ may be links into a shared store (newer huggingface_hub),
     so links are followed here; files still downloading are *.incomplete in the same folder.
-    Snapshot links are not counted, so nothing is counted twice.
+    Snapshot links are not counted, so nothing is counted twice. Windows usually has no links: there every
+    finished file moves from blobs/ to its place in snapshots/.
     """
-    blobs = repo_cache_dir(repo) / "blobs"
-    total = 0
-    for f in blobs.iterdir() if blobs.is_dir() else []:
+    base, total = repo_cache_dir(repo), 0
+    for f in [*(base / "blobs").glob("*"), *(base / "snapshots").rglob("*")]:
         try:
-            if f.is_file():  # follows links
+            if f.is_file() and (f.parent.name == "blobs" or not f.is_symlink()):  # links in blobs/ are followed
                 total += f.stat().st_size
         except OSError:
             pass
@@ -1116,7 +1121,7 @@ def clean_partial_download(repo: str) -> None:
 # ------------------------------------------------------------ errors in plain words
 _MESSAGES = {
     "gguf_package": "Opening .gguf files needs the “gguf” package, which isn't installed. Restart WeightPad with "
-                    "run.sh to install it, or run: pip install gguf",
+                    f"{system.STARTER} to install it, or run: pip install gguf",
     "tokenizer_package": "{name} uses an older kind of tokenizer file, which needs the “sentencepiece” package, and "
                          "that isn't installed. Look for a version with a tokenizer.json file, or run: "
                          "pip install sentencepiece",
@@ -1181,7 +1186,7 @@ def _error_facts(err, model_id: str) -> tuple[set[str], set[int], set[int], str]
             names.add(first.group(1))
     # Links and the model's own name can contain any word, so they mustn't take part in the matching.
     text = re.sub(r"https?://\S+", " ", "\n".join(texts))
-    for own in filter(None, (model_id, model_id.rstrip("/").split("/")[-1])):
+    for own in filter(None, (model_id, system.last_part(model_id))):
         text = re.sub(rf"(?<!\w){re.escape(own)}(?!\w)", " ", text)
     text = text.lower()
     statuses |= {int(n) for n in re.findall(r"\b([45]\d\d) (?:client|server) error\b", text)}
@@ -1258,11 +1263,11 @@ def friendly_error(err, model_id: str) -> str:
     if isinstance(err, str) and colon and first in _PLAIN:
         return message
     kind = error_kind(err, model_id)
-    is_local = model_id.startswith(("/", "~", "."))
+    is_local = system.is_path(model_id)
     if kind == "damaged" and is_local:
         kind = "damaged_local"
     whole_name = kind in ("login", "not_found") and not is_local
-    return _MESSAGES[kind].format(name=model_id if whole_name else model_id.rstrip("/").split("/")[-1])
+    return _MESSAGES[kind].format(name=model_id if whole_name else system.last_part(model_id))
 
 
 def estimate_params(model_id: str) -> int | None:

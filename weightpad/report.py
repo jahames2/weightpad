@@ -22,7 +22,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, sweep, theme
+from . import __version__, sweep, system, theme
 from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
@@ -43,10 +43,20 @@ CHART_SIZE = 720, 300
 
 
 # ----------------------------------------------------------------------------- privacy
+# C:\Users\Kim Doe\models\x. A name can have spaces in it, but without a folder after it nobody can tell where it ends.
+WINDOWS_FOLDER = re.compile(r"""(?:file:///?)?\b[A-Za-z]:[\\/]+Users[\\/]+
+                                (?:[^\\/\n“”"'<>|:*?]+([\\/]+[^\s“”"'<>|:*?]*) |
+                                [^\\/\n“”"'<>|:*?]+(?=[”"'>]) | [^\s\\/“”"'<>|:*?,;)]+)""", re.I | re.X)
+
+
 def private(text: str) -> str:
     """Replace folders on this computer by the last part of their path, so no user name gets out."""
     home = str(Path.home())
     own = f"|{re.escape(home)}(?![^/\\s])" if len(home) > 1 else ""
+    if system.WINDOWS:  # this user's own name is known, spaces and all
+        for folder in (home, home.replace("\\", "/")):
+            text = re.sub(re.escape(folder) + r"(?!\w)", lambda _: r"C:\Users\me", text, flags=re.I)
+    text = WINDOWS_FOLDER.sub(lambda m: re.split(r"[\\/]", m[0].rstrip("\\/"))[-1] if m[1] else "…", text)
     return re.sub(rf"(?:file://)?(?:~|(?:/run)?/(?:home|Users|media)/[^/\s]+{own})((?:/[^/\s“”\"'<>]*)*)", _last_part,
                   text)
 
@@ -62,7 +72,7 @@ def model_name(model_id: str | None) -> str:
     """Hugging Face names stay; of a file or folder only the last part is told."""
     if not model_id:
         return "Unnamed model"
-    return Path(model_id).name if model_id.startswith(("/", "~", ".")) else private(model_id)
+    return system.last_part(model_id) if system.is_path(model_id) else private(model_id)
 
 
 # ------------------------------------------------------------------------------ charts

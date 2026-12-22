@@ -5,6 +5,9 @@
 # Finds WeightPad on this computer and starts its connection for agents (`weightpad mcp`).
 # With --check it only says in plain words what is missing. It never installs or changes anything.
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+if [ -z "${XDG_DATA_HOME-}" ] && [ -d "$HOME/Library/Application Support" ]; then   # a Mac
+  data="$HOME/Library/Application Support"
+fi
 check=
 [ "${1-}" != --check ] || check=--check
 

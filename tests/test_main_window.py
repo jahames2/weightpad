@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
-from weightpad import theme
+from weightpad import system, theme
 
 from conftest import build_model
 from window_helpers import fresh_theme_bus
@@ -18,7 +18,7 @@ def isolated_settings(tmp_path, monkeypatch):
     # On Linux NativeFormat == IniFormat, so this keeps the real ~/.config untouched
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    QSettings("weightpad", "weightpad").clear()
+    system.settings().clear()
     fresh_theme_bus(monkeypatch)
     yield
 
@@ -51,7 +51,7 @@ def test_first_run_shows_welcome_and_remembers(window, qtbot):
     assert window.welcome.isVisible()
     window.welcome.close_overlay()
     assert not window.welcome.isVisible()
-    assert QSettings("weightpad", "weightpad").value("ui/welcome_done", False, type=bool)
+    assert system.settings().value("ui/welcome_done", False, type=bool)
     window.a_welcome.trigger()
     assert window.welcome.isVisible()
 
@@ -111,7 +111,7 @@ def test_theme_toggle_and_persist(window, qapp):
     before = theme.name()
     window._toggle_theme()
     assert theme.name() != before
-    assert QSettings("weightpad", "weightpad").value("ui/theme") == theme.name()
+    assert system.settings().value("ui/theme") == theme.name()
     window.set_theme(before)
 
 
@@ -132,7 +132,7 @@ def test_compare_action_syncs_with_chat(window):
 
 def test_geometry_saved_on_close(window):
     window._save_ui()
-    s = QSettings("weightpad", "weightpad")
+    s = system.settings()
     assert s.value("ui/geometry") is not None and s.value("ui/split") is not None
 
 

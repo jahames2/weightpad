@@ -27,6 +27,7 @@ TMP = Path(tempfile.mkdtemp(prefix="weightpad-smoke-", dir=_CACHE))
 os.environ["XDG_DATA_HOME"] = str(TMP)
 os.environ["XDG_CONFIG_HOME"] = str(TMP / "config")  # keep the real app settings untouched
 
+import psutil  # noqa: E402 - accelerate brings it along
 import torch  # noqa: E402
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402,F401
@@ -53,10 +54,7 @@ failures = []
 
 
 def rss_gb():
-    for line in open("/proc/self/status"):
-        if line.startswith("VmRSS"):
-            return int(line.split()[1]) / 1e6
-    return 0.0
+    return psutil.Process().memory_info().rss / 1e9
 
 
 def check(name, ok, detail=""):

@@ -1,0 +1,142 @@
+# Starts WeightPad on a real Mac, takes a picture of it and runs the tests there.
+#
+# GitHub often has no Mac free, and gives up on a job after 15 minutes of waiting. So this asks for one kind of Mac
+# after the other, and for a change on main it asks again every six hours, for three days, until a Mac took the job.
+# A job without a single step in it never got a Mac, and says nothing about WeightPad.
+name: Mac
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [.github/workflows/mac.yml, run.sh, WeightPad.command]
+  schedule:
+    - cron: "41 2,8,14,20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read  # to see whether this version already had its turn
+
+concurrency:  # never stop a run on main: it may have waited long for its Mac
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  needed:
+    name: Is a Mac needed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      answer: ${{ steps.look.outputs.answer }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HERE: repos/${{ github.repository }}
+        run: |
+          answer=yes
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            changed=$(gh api "$HERE/commits/$GITHUB_SHA" --jq .commit.committer.date)
+            if [ "$(date -d "$changed" +%s)" -lt "$(date -d '3 days ago' +%s)" ]; then
+              answer=no
+              echo "The last change is more than three days old."
+            fi
+            for run in $(gh api "$HERE/actions/workflows/mac.yml/runs?head_sha=$GITHUB_SHA&per_page=50" --jq '.workflow_runs[].id'); do
+              macs=$(gh api "$HERE/actions/runs/$run/jobs?per_page=50" \
+                --jq '[.jobs[] | select(.name | startswith("WeightPad on")) | select((.runner_name // "") != "")] | length')
+              if [ "$macs" -gt 0 ]; then
+                answer=no
+                echo "This version was already on a Mac, in run $run."
+              fi
+            done
+          fi
+          echo "answer=$answer" | tee -a "$GITHUB_OUTPUT"
+
+  first:
+    name: WeightPad on xcode-27
+    needs: needed
+    if: needs.needed.outputs.answer == 'yes'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs: &outputs
+      got: ${{ steps.got.outputs.mac }}
+    steps: &steps
+      - id: got
+        name: Say that there is a Mac
+        run: |
+          echo "mac=yes" >>"$GITHUB_OUTPUT"
+          sw_vers
+          uname -m
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
+      - name: Set up from nothing and start it, with the old Bash that Macs come with
+        run: |
+          mkdir -p "$RUNNER_TEMP/a folder with spaces"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder with spaces"
+          cd "$RUNNER_TEMP/a folder with spaces"
+          ./WeightPad.command >"$RUNNER_TEMP/log" 2>&1 &
+          started=$!
+          for _ in $(seq 1 900); do
+            sleep 1
+            if grep -q "WeightPad is ready" "$RUNNER_TEMP/log" || ! kill -0 "$started"; then break; fi
+          done
+          sleep 40
+          cat "$RUNNER_TEMP/log"
+          screencapture -x "$RUNNER_TEMP/mac.png" || true
+          if ! grep -q "WeightPad is ready" "$RUNNER_TEMP/log" || ! kill "$started"; then
+            echo "::error::It didn't start or didn't stay open.%0A$(tail -n 40 "$RUNNER_TEMP/log" | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-screen
+          path: ${{ runner.temp }}/mac.png
+      - name: Install WeightPad for the tests
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install -e ".[test,agents]" -c constraints.txt
+          python -m pip list
+      - name: Run the tests, each file on its own
+        if: ${{ !cancelled() }}
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: "1"  # for the tests' own files; test_system.py checks that the app never needs it
+        run: python tools/run_tests.py -j 3
+
+  second:
+    name: WeightPad on macos-26
+    needs: [needed, first]
+    # always(): a job that got no Mac counts as cancelled, and without this the next one would be skipped
+    if: always() && needs.needed.outputs.answer == 'yes' && needs.first.outputs.got != 'yes'
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs: *outputs
+    steps: *steps
+
+  third:
+    name: WeightPad on macos-15
+    needs: [needed, first, second]
+    if: >-
+      always() && needs.needed.outputs.answer == 'yes' && needs.first.outputs.got != 'yes'
+      && needs.second.outputs.got != 'yes'
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs: *outputs
+    steps: *steps

@@ -144,10 +144,19 @@ install_packages() {
   pip_install -r requirements.txt "torch==$torch" "$@"
 }
 
+# Whether another setup holds the lock on open file 9. If not, this one has it until 9 is closed.
+# Macs have no "flock" command, but they do have a Perl that can take the same kind of lock.
+locked() {
+  if command -v flock >/dev/null; then ! flock -n 9; return; fi
+  command -v perl >/dev/null || return 1
+  perl -MFcntl=:flock -e 'open(F, "<&=", 9) or exit 0; exit(flock(F, LOCK_EX | LOCK_NB) ? 0 : 75)' 2>/dev/null
+  [ $? = 75 ]
+}
+
 setup() {
   # Two windows installing at once would break each other's work.
   exec 9<run.sh
-  if command -v flock >/dev/null && ! flock -n 9; then
+  if locked; then
     fail "WeightPad is already being set up in another window. Wait for it to finish, then start WeightPad again."
   fi
   if ready; then exec 9<&-; return; fi   # it finished while we were looking

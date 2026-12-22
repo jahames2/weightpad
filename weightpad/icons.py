@@ -29,7 +29,7 @@ from PySide6.QtSvg import QSvgRenderer
 from . import theme
 
 ICON_NAMES = (
-    "open", "folder", "save", "load", "undo", "redo", "tools", "compare", "export", "heart", "help",
+    "open", "folder", "save", "load", "undo", "redo", "tools", "compare", "export", "heart", "help", "ladder",
     "search", "close", "model", "revert", "heatmap", "fit", "copy", "stop", "send", "sun", "moon",
     "info", "warning", "error", "chevron-down", "arrow-down", "layers", "tensor", "sparkle", "settings",
     "trash", "check", "plus", "minus", "chart", "diff", "robot", "shield", "play", "blind", "map", "report",

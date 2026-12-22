@@ -13,11 +13,14 @@ from test_sweep import DOWN, UP
 from weightpad import report, theme
 from weightpad.blind_test import FIRST, BlindTest, Round
 from weightpad.importance import layer_importance
+from weightpad.lens import Guess, LensResult, Rung
 from weightpad.report import build_markdown, build_report, private, save_report
 from weightpad.sweep import sweep
 
 TEXTS = ["The cat sat on the mat.", "Rain fell all day."]
 NASTY = "<script>alert(1)</script> [x](http://evil.example/a) www.evil.example `|*_ \"'&\n# big\n1. one\n- two"
+LADDER = [Rung(0, [Guess(1, NASTY, 0.5)], [Guess(1, NASTY, 0.5)]), Rung(1, [Guess(1, "a", 0.5)], [Guess(2, "b", 0.5)]),
+          Rung(2, [Guess(1, "a", 0.5)], [])]
 
 
 class Page(HTMLParser):
@@ -45,7 +48,7 @@ def results(qapp, chat_store):
     chat_store.push({"op": "fill", "targets": [UP], "value": 1.0, "off": True})
     out = {"sweep": sweep(chat_store, {"op": "scale", "targets": [DOWN], "factor": 2}, [0.0, 2.0], texts=TEXTS,
                           prompts=[NASTY], reply_tokens=4),
-           "layers": layer_importance(chat_store, texts=TEXTS),
+           "layers": layer_importance(chat_store, texts=TEXTS), "lens": LensResult(NASTY, "chat", LADDER),
            "blind": BlindTest(0, [Round(NASTY, NASTY, "", True, FIRST)]), "stale": ["layers"]}
     chat_store.model_id = str(Path.home() / "secret-folder" / "my-model")
     return out
@@ -68,6 +71,8 @@ def test_web_page(chat_store, results):
     assert "url(" not in text and "@import" not in text
     assert page.text.count("<script>alert(1)</script>") >= 5  # shown, not run
     for words in ("my-model", "switched off", "What changed", "2 of", "Which layers matter most?", report.STALE,
+                  "Watch the answer form", "After layer", "They part ways here", "a · 50%",
+                  "your edited model breaks down",
                   "1 of 1 right", "Chat with the edited model", "(the model wrote nothing)"):
         assert words in page.text, words
     assert "hidden" not in page.text and "secret-folder" not in text and str(Path.home()) not in text
@@ -82,7 +87,7 @@ def test_markdown(chat_store, results):
     assert "http://" not in plain and "www.evil" not in plain and "secret-folder" not in text
     assert text.count("](data:image/png;base64,") == 2
     rows = [line for line in plain.splitlines() if line.startswith("|")]
-    assert rows and all(len(re.findall(r"(?<!\\)\|", r)) in (3, 4, 6) for r in rows)
+    assert rows and all(len(re.findall(r"(?<!\\)\|", r)) in (3, 4, 5, 6) for r in rows)
     assert "> \\# big" in plain and "> 1\\. one" in plain and "> \\- two" in plain
     assert "0\\." not in plain
 

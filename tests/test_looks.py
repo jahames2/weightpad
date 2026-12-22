@@ -42,7 +42,7 @@ def test_comparing_gets_room_and_gives_it_back(make_window, qapp):
     before = w.split.sizes()
     w.a_compare.setChecked(True)
     qapp.processEvents()
-    assert min(columns(w)) >= 250 and w.center.width() >= w.center.minimumWidth()
+    assert min(columns(w)) >= theme.chars(25) and w.center.width() >= w.center.minimumWidth()
     w._save_ui()
     w.a_compare.setChecked(False)
     qapp.processEvents()
@@ -68,7 +68,9 @@ def test_replies_are_below_each_other_where_two_columns_would_be_too_narrow(make
     load_tiny(w)
     w.a_compare.setChecked(True)
     qapp.processEvents()
-    assert w.chat.split.orientation() == Qt.Vertical and min(columns(w)) >= 280
+    room = w.chat.width() >= 2 * theme.chars(22) + 24  # so with Windows' smaller letters, and not on Linux
+    assert w.chat.split.orientation() == (Qt.Horizontal if room else Qt.Vertical)
+    assert min(columns(w)) >= theme.chars(20)
     w.resize(1920, 1080)
     qapp.processEvents()
     assert w.chat.split.orientation() == Qt.Horizontal

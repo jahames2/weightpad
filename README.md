@@ -1,10 +1,14 @@
+<img src="packaging/icons/hicolor/128x128/apps/weightpad.png" width="88" align="left" alt="">
+
 # WeightPad
 
-**Open a small AI model, change its numbers like a spreadsheet, and chat with the result.**
-WeightPad shows the edited model's answers next to the original's, so you can see for yourself what
-your changes did.
+**Change an AI's mind, one number at a time.**
+<br clear="left">
 
-![The WeightPad window: the model's parts on the left, a table of its numbers in the middle, the chat on the right](docs/screenshots/start.png)
+![“Break your first AI” is clicked. The edited model says the capital of France is St. Louis, the original says Paris. After “Repair it”, both say Paris again.](docs/screenshots/break.gif)
+
+Open a small AI model, change its numbers like a spreadsheet, and chat with the result. WeightPad shows the
+edited model's answers next to the original's, so you can see for yourself what your changes did.
 
 An AI chat model is a big pile of numbers. In one test with Qwen2.5 0.5B, we set the **smallest 30%** of
 the numbers in every table to zero, and it still answered "The capital of France is Paris." With a
@@ -42,7 +46,10 @@ known. The files are plain text, so you can open them in an editor and read what
 
 </details>
 
-Then:
+When the window opens, click **Break your first AI**. WeightPad gets a small model (270 MB), scrambles some of its numbers, and asks it
+and the original the same question. **Repair it** puts every number back.
+
+To do it yourself:
 
 1. In the **Models** window, click **Download and open** next to a model. Qwen2.5 0.5B is a good first
    choice, and half of the example presets are made for it.
@@ -51,6 +58,8 @@ Then:
 4. Press Ctrl+Z to undo, and try *Delete random %* with 10%.
 
 ## What you can do
+
+![The WeightPad window: the model's parts on the left, a table of its numbers in the middle, the chat on the right](docs/screenshots/start.png)
 
 **Change numbers.** Click a cell and type, paste a block from a spreadsheet, or select cells and press
 Delete. Bulk tools change thousands or millions at once: delete a share of the numbers, add noise,

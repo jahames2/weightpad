@@ -138,6 +138,7 @@ def test_missing_qt_libraries_name_the_packages(monkeypatch, tool, command):
     assert f"    {command}\n" in text and "libxcb-cursor.so.0" in text
 
 
+@linux_only
 @pytest.mark.skipif(not shutil.which("readelf"), reason="readelf isn't installed")
 def test_every_library_qt_asks_for_is_checked():
     """A new version of Qt may need another one, and without it people only see a crash."""

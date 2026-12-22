@@ -184,8 +184,8 @@ def about(parent):
     words = QVBoxLayout()
     words.setSpacing(2)
     words.addWidget(text_label(f"Version {__version__}", "title"))
-    words.addWidget(text_label("A notepad for an AI model's numbers: open a local language model, edit its weights and "
-                               "chat with the result.", "muted"))
+    words.addWidget(text_label("Change an AI's mind, one number at a time: open a local language model, edit its "
+                               "weights and chat with the result.", "muted"))
     head.addWidget(logo, 0, Qt.AlignTop)
     head.addLayout(words, 1)
     d.page.addLayout(head)

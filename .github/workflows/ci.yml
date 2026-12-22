@@ -13,8 +13,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+concurrency:  # a new push replaces the run before it, except on try/ branches: Macs can take an hour to be free
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ startsWith(github.ref, 'refs/heads/try/') && github.sha || github.ref }}
   cancel-in-progress: true
 
 defaults:

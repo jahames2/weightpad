@@ -95,4 +95,5 @@ def test_network_use_fails_the_test_even_when_swallowed(pytester):
 def test_child_processes_have_no_network():
     code = "import urllib.request as r; r.urlopen('https://example.com', timeout=2)"
     p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert p.returncode and ("Connection refused" in p.stderr or "WinError 10061" in p.stderr)
+    assert p.returncode and ("Connection refused" in p.stderr or "WinError 10061" in p.stderr
+                             or "timed out" in p.stderr)  # Windows tries a closed port for two seconds

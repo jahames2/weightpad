@@ -2,7 +2,7 @@
 # Copyright (C) 2026 jahames
 """Make the README's pictures: the real app with the real default model, offscreen.
 
-Usage (from the project root; needs about 4 GB of free memory and five minutes):
+Usage (from the project root; needs about 3 GB of free memory and two minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/screenshots.py [OUT_DIR]
 
 Writes start.png, chat-compare.png, experiments.png and map.png.
@@ -115,8 +115,12 @@ def main():
         shot("start", w.numbers)
 
         # which layers matter most, and the map coloured by it
+        # (the smallest model here: this edit changes every table, so the original of each has to be kept as well)
         w.revert_all()
-        preset("mild-prune")
+        opened = []
+        w.edits.load_preset_file(next(p for p, _ in example_presets() if "smallest-thirty" in p.stem), sure=True,
+                                 then=lambda: opened.append(True))
+        wait(lambda: opened)
         w.open_experiment("layers")
         page = w.experiments.pages["layers"]
         page.start()

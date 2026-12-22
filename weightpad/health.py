@@ -12,25 +12,23 @@ were, and only what is left counts as a change.
 from __future__ import annotations
 
 import math
-import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import torch
 
-from . import models, system
+from . import system
 from .diff import PIECE, check_cancel
 from .model_store import layer_of
-from .models import SPLIT_RE, WEIGHTS_INDEX, SourceError
+from .models import SPLIT_RE
+from .reference import Tables, open_files
 from .scoring import AnalysisError
 
 HARDLY = 0.001   # training that moved the numbers by a smaller share than this did next to nothing
 A_LOT = 0.5      # more than this is no longer one model trained a bit further
 STEP = 1000      # progress is counted in thousands, because Qt's whole numbers end at two billion
 TRY = 16         # pieces that are read to find out how long everything will take
-_WRAPPERS = re.compile(r"^(?:base_model\.model\.)?(?:model\.|transformer\.)?")  # some programs save without these
 OPEN = "The open model"
 _ROUNDED = (torch.bfloat16, torch.float16)
 
@@ -125,112 +123,12 @@ class HealthResult:
         return "healthy"
 
 
-# --------------------------------------------------------------------------- finding the files
-def table_files(where: str) -> tuple[str, list[Path]]:
-    """A name to show, and the .safetensors files, of a folder, a file or a downloaded model."""
-    try:
-        path = models.folder_of(where)
-    except SourceError as ex:
-        raise AnalysisError(str(ex)) from None
-    if path is None:
-        raise AnalysisError(f"“{where}” isn't on this computer. Download it in the Models window first, then check it.")
-    name = system.last_part(where)
-    try:
-        if path.is_file():
-            return name, [_checked_file(path)]
-        if path.is_dir():
-            return name, _files_in(path)
-    except OSError as ex:
-        raise AnalysisError(f"“{name}” can't be read: {ex.strerror or ex}. Check that you may open it, then try "
-                            "again.") from None
-    raise AnalysisError(f"“{path}” isn't there any more. It may have been moved or deleted. Choose it again.")
-
-
-def _checked_file(path: Path) -> Path:
-    if path.suffix.lower() == ".safetensors":
-        return path
-    if path.suffix.lower() == ".gguf":
-        raise AnalysisError(f"“{path.name}” is a .gguf file, and its numbers are packed. Open it in WeightPad, then "
-                            "check the open model.")
-    raise AnalysisError(f"“{path.name}” can't be checked. Choose a model folder or a .safetensors file.")
-
-
-def _files_in(folder: Path) -> list[Path]:
-    need, missing = models.weight_files(folder)
-    if need and [f for f in missing if f != WEIGHTS_INDEX]:
-        raise AnalysisError(f"“{folder.name}” isn't complete: {len(missing)} of its files are missing, such as "
-                            f"{missing[-1]}. Finish the download, or copy the missing files into the folder.")
-    files = [folder / f for f in need] or sorted(folder.glob("*.safetensors"))  # such as adapter_model.safetensors
-    if files:
-        return files
-    if any(folder.glob("*.gguf")):
-        raise AnalysisError(f"“{folder.name}” holds a .gguf file, and its numbers are packed. Open it in WeightPad, "
-                            "then check the open model.")
-    raise AnalysisError(f"“{folder.name}” has no .safetensors files, so there is nothing to check. Choose the folder "
-                        "that holds the model's own files.")
-
-
 # ------------------------------------------------------------------------------ reading tables
-class _Tables:
-    """The tables of a model by name, one at a time. read() returns None for numbers in a packed form."""
-
-    def __init__(self, name: str, sizes: dict[str, list[int]], read):
-        self.name, self.sizes, self.read = name, sizes, read
-        self._short: dict[str, str | None] = {}
-        for full in sizes:
-            short = _short(full)
-            self._short[short] = None if short in self._short else full  # two of them: can't tell which is meant
-
-    def partner(self, name: str) -> str | None:
-        """The table that `name` in another version of this model belongs to."""
-        found = name if name in self.sizes else self._short.get(_short(name))
-        if found is None and _short(name) == "lm_head.weight":  # many models use their first table as the last, too
-            found = self._short.get("embed_tokens.weight") or self._short.get("wte.weight")
-        return found
-
-
-def _short(name: str) -> str:
-    return _WRAPPERS.sub("", name)
-
-
-@contextmanager
-def _open_files(where: str):
-    from safetensors import SafetensorError, safe_open
-
-    name, files = table_files(where)
-    handles, home, sizes = [], {}, {}
-    try:
-        for file in files:
-            try:
-                handle = safe_open(str(file), framework="pt")
-                handles.append(handle.__enter__())
-                for table in handle.keys():
-                    home[table], sizes[table] = handle, list(handle.get_slice(table).get_shape())
-            except (SafetensorError, OSError, ValueError):
-                raise AnalysisError(f"“{file.name}” is damaged or was only partly downloaded, so it can't be read. "
-                                    "Get a fresh copy of it.") from None
-        if not sizes:
-            raise AnalysisError(f"“{name}” holds no tables of numbers. Choose another file.")
-
-        def read(table: str) -> torch.Tensor | None:
-            try:
-                t = home[table].get_tensor(table)
-            except (SafetensorError, OSError) as ex:
-                raise AnalysisError(f"“{table}” in “{name}” can't be read. Get a fresh copy of the model. "
-                                    f"({ex})") from None
-            return t if t.is_floating_point() else None
-
-        yield _Tables(name, sizes, read)
-    finally:
-        for handle in handles:
-            handle.__exit__(None, None, None)
-
-
 @contextmanager
 def _tables(store, where: str | None):
     """The tables of `where`, or of the open model if that is None."""
     if where is not None:
-        with _open_files(where) as tables:
+        with open_files(where) as tables:
             yield tables
         return
     if not store.loaded:
@@ -238,7 +136,7 @@ def _tables(store, where: str | None):
     problem = store.damage_text()
     if problem:
         raise AnalysisError(problem)
-    yield _Tables(system.last_part(store.model_id or "") or OPEN, {n: list(p.shape) for n, p in store.params.items()},
+    yield Tables(system.last_part(store.model_id or "") or OPEN, {n: list(p.shape) for n, p in store.params.items()},
                   lambda name: store.as_2d(name).reshape(store.params[name].shape))
 
 
@@ -318,11 +216,11 @@ def check(store, where: str | None = None, base: str | None = None, progress=Non
     with _tables(store, where) as tables:
         if base is None:
             return _check(store, tables, None, where, progress, cancel)
-        with _open_files(base) as older:
+        with open_files(base) as older:
             return _check(store, tables, older, where, progress, cancel)
 
 
-def _check(store, tables: _Tables, older: _Tables | None, where, progress, cancel) -> HealthResult:
+def _check(store, tables: Tables, older: Tables | None, where, progress, cancel) -> HealthResult:
     opened = where is None
     out = HealthResult(tables.name, older.name if older else None, opened,
                        opened and any(store.is_changed(n) for n in store.edited_names()))
@@ -373,7 +271,7 @@ def estimate_seconds(store, where: str | None = None, base: str | None = None, c
         some = now.reshape(-1)[:TRY * PIECE]
         check_table(name, some, cancel)
         if base is not None:
-            with _open_files(base) as older:
+            with open_files(base) as older:
                 partner = older.partner(name)
                 then = older.read(partner) if partner else None
                 if then is not None:

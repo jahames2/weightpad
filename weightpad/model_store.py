@@ -25,6 +25,7 @@ import numpy as np
 import torch
 
 from . import models as _models
+from .diff import check_cancel
 from .edits import EditError, check_edit, describe, validate_edits
 from .history import (CHUNK, ORIGINAL, SMALL_PIECE, Blocks, CopyCache, Entry, Link, Step, as_table, entry_text, extend,
                       pack, packed_dtype, table_shape)
@@ -81,6 +82,7 @@ class ModelStore(Leasable):
         self._differs: dict[str, tuple[bytes, bool]] = {}
         self._damaged: set[str] = set()  # their originals are always kept
         self._opened = b""  # tells one opened model from the next
+        self.second = None  # a reference.SecondModel to compare with; None: compare with the original numbers
 
     # ------------------------------------------------------------------ loading
     def load(self, model_id: str, lease=None):
@@ -140,6 +142,7 @@ class ModelStore(Leasable):
                      self._copies, self._unpacked, self._differs, self._damaged):
             held.clear()
         self._opened = secrets.token_bytes(8)
+        self.second = None
         self.revision += 1
 
     def _check_free(self, lease=None):
@@ -150,9 +153,9 @@ class ModelStore(Leasable):
             raise StoreBusy("Different edits are being tried out on this model. Wait until that has finished.")
 
     def check_not_swapped(self):
-        """Raise StoreBusy while the original numbers are swapped in: whoever saves now would save those."""
+        """Raise StoreBusy while other numbers are swapped in: whoever saves now would save those."""
         if self._swapped is not None:
-            raise StoreBusy("The original model is being used for a comparison. Wait until it has finished.")
+            raise StoreBusy("Another set of numbers is being used for a comparison. Wait until it has finished.")
 
     def check_can_save(self):
         """Raise StoreBusy or EditError unless the numbers in the model are exactly what the edit list says."""
@@ -670,6 +673,68 @@ class ModelStore(Leasable):
                 except (MemoryError, RuntimeError):
                     pass  # it stays in 32 bits: the same numbers, only bigger
             self._swapped = None
+
+    # ------------------------------------------------------------ a second model
+    def set_second(self, second, lease=None):
+        """Compare with this model (from reference.examine()), or with the original numbers again if it is None."""
+        self._check_free(lease)
+        self.second = second
+
+    def check_room_for_second(self, name: str):
+        """Refuse before anything has happened: while a second model answers, both are in memory."""
+        memory = _models.meminfo()
+        if memory is None:
+            return
+        largest = max((p.numel() * p.element_size() for p in self.params.values()), default=0)
+        need = self.size_bytes() + largest + SPARE_MEMORY
+        if memory[1] < need:
+            raise NotEnoughMemory(f"While “{name}” answers, the numbers of both models are in memory. That takes "
+                                  f"another {_models.gb(need)}, but only {_models.gb(memory[1])} is free. Close other "
+                                  "programs, then try again, or compare smaller models.")
+
+    @contextmanager
+    def second_weights(self, lease=None, progress=None, cancel=None):
+        """Temporarily swap the second model's numbers in, read from its files. as_2d() and original_2d() stay correct.
+
+        `progress(done, total, text)` and `cancel()` are for the reading, which can take a while.
+        """
+        second = self.second
+        if second is None:
+            raise EditError("There is no second model to compare with. Choose one first.")
+        with self._swap_lock:
+            self._check_free(lease)
+            second.check_files()
+            self.check_room_for_second(second.name)
+            swapped = self._swapped = {}
+        generation, shared = self.model.generation_config, {}
+        try:
+            with second.reading() as read:
+                for i, (name, p) in enumerate(self.params.items()):
+                    check_cancel(cancel)
+                    if progress:
+                        progress(i, len(self.params), "")
+                    partner = second.partners[name]
+                    if partner not in shared:
+                        numbers = read(name)
+                        try:  # a copy of its own: what read() returns can still be the file itself
+                            shared[partner] = numbers.to(p.dtype, copy=True)
+                        except (MemoryError, RuntimeError) as ex:
+                            raise NotEnoughMemory(f"There isn't enough free memory to read “{second.name}”. Close "
+                                                  "other programs, then try again.") from ex
+                    with self._swap_lock:
+                        swapped[name], p.data = p.data, shared[partner]
+            self.model.generation_config = second.generation
+            yield
+        finally:
+            self.model.generation_config = generation
+            for name, mine in swapped.items():
+                with self._swap_lock:
+                    self.params[name].data = mine
+            self._swapped = None
+
+    def compared_weights(self, lease=None, progress=None, cancel=None):
+        """What the open model is compared with: the second model if there is one, or else its own original numbers."""
+        return self.second_weights(lease, progress, cancel) if self.second else self.original_weights(lease)
 
     def export(self, folder: str):
         """Write the edited model as a Hugging Face folder. saving.save_folder() does this safely."""

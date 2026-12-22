@@ -89,7 +89,10 @@ def fit_prompt(tok, messages, limit: int | None, reply_tokens: int, left_out: in
 
 def context_limit(model) -> int | None:
     """How many tokens the model can take in at once, or None if its files don't say."""
-    config = getattr(model, "config", None)
+    return config_limit(getattr(model, "config", None))
+
+
+def config_limit(config) -> int | None:
     limit = getattr(config.get_text_config(), "max_position_embeddings", None) if config is not None else None
     return limit if is_int(limit) and limit > 1 else None
 

@@ -137,6 +137,7 @@ class FirstBreak(QObject):
     def _ask(self, stage: str):
         """Ask both models, with settings of our own for this one question."""
         chat = self.win.chat
+        self.win.comparison.stop()  # this is about the model's own original
         chat.cancel_edit()  # or the question would replace an earlier message and all that came after it
         before = chat.settings()
         chat.apply_settings(SETTINGS)

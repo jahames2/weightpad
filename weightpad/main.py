@@ -18,6 +18,7 @@ from .agent_bridge import remember_command
 from .agents_dialog import AgentsController, launch_command
 from .center_tabs import CenterTabs, NumbersView
 from .chat import ChatPanel
+from .comparison import ComparisonController
 from .diff_view import DiffView
 from .edit_controller import EditController
 from .edits_panel import EditsPanel, plural
@@ -123,6 +124,7 @@ class MainWindow(QMainWindow):
 
         self.edits = EditController(self, self.store)
         self.models = ModelController(self, self.store)
+        self.comparison = ComparisonController(self, self.store)
         self._share_names()
 
         self.grid.edit_requested.connect(self.edits.apply_edit)
@@ -149,6 +151,7 @@ class MainWindow(QMainWindow):
         self.edits_dock.jump_requested.connect(self.go_to_edit)
         self.edits_dock.save_requested.connect(self.edits.save_preset)
         self.models.message.connect(self.notify)
+        self.comparison.message.connect(self.notify)
         self._lease_moved.connect(self._on_lease_moved)
         self.store.on_busy_changed(self._lease_changed)
 
@@ -496,7 +499,7 @@ class MainWindow(QMainWindow):
         name = self.models.display_name(self.store.model_id) if self.store.loaded else ""
         self.setWindowTitle(f"WeightPad — {name}[*]" if name else "WeightPad")
         self._show_model_info()
-        self.chat.refresh_state()
+        self.comparison.refresh()
         self._refresh_after_edit()
         self.edits.schedule_save()
 
@@ -506,6 +509,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_after_edit(self):
         self.chat.kept.clear()  # what the model remembered of the chat belongs to the old numbers
+        self.chat.refresh_state()
         memory.trim()  # undo/revert/presets free whole tensor backups
         self.center.refresh()
         unsaved = self.edits.unsaved

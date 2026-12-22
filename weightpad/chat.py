@@ -14,9 +14,9 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QTextCursor
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
-                               QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
-from . import icons, theme
+from . import icons, system, theme
 from .chat_bubbles import (MessageBubble, compare_replies, render_markdown, small_font,  # noqa: F401 - part of the API
                            unsure_color)
 from .chat_settings import DEFAULT_INSTRUCTIONS, InstructionsField, SettingsCard
@@ -25,9 +25,10 @@ from .experiment_page import fingerprint
 from .lease import StoreBusy
 from .preset_io import write_atomic
 from .prompting import encode_messages, model_sampling  # noqa: F401 - part of the API
+from .widgets import ElidedLabel
 
 STARTERS = ("What is the capital of France?", "Write a short poem about rain.",
-            "Explain in one sentence why the sky is blue.")
+            "In one sentence, why is the sky blue?")
 FULL_ENOUGH = 0.7  # from here on it is worth saying how much of the model's limit a chat takes up
 
 
@@ -61,6 +62,7 @@ class ChatColumn(QWidget):
     """A titled, scrollable column of message bubbles for one model."""
 
     starter_chosen = Signal(str)
+    closed = Signal()  # the button in its title, if it has one
 
     def __init__(self, title: str, stripe_role: str, empty_hint: str, starters=()):
         super().__init__()
@@ -75,8 +77,13 @@ class ChatColumn(QWidget):
         self.header.setObjectName("colHeader")
         hl = QHBoxLayout(self.header)
         hl.setContentsMargins(12, 4, 12, 4)
-        self.title = QLabel(title)
-        hl.addWidget(self.title)
+        self.title = ElidedLabel(title)
+        hl.addWidget(self.title, 1)
+        self.close_btn = QToolButton()
+        self.close_btn.setObjectName("colClose")
+        self.close_btn.clicked.connect(self.closed)
+        self.close_btn.hide()
+        hl.addWidget(self.close_btn)
         lay.addWidget(self.header)
 
         self.scroll = QScrollArea()
@@ -273,6 +280,11 @@ class ChatColumn(QWidget):
             f"QFrame#colHeader QLabel {{ background: transparent; color: {stripe}; font-weight: 600; }}")
         self.divider.setStyleSheet(f"QLabel#divider {{ color: {theme.hex_('muted')}; padding: 0 0 8px 0; "
                                    f"border: none; border-bottom: 1px dashed {theme.hex_('muted')}; }}")
+        side = self.title.sizeHint().height()  # no taller than the words, or the two titles wouldn't line up
+        self.close_btn.setFixedSize(side, side)
+        self.close_btn.setIconSize(QSize(side - 4, side - 4))
+        self.close_btn.setStyleSheet("QToolButton#colClose { padding: 0; }")
+        self.close_btn.setIcon(icons.icon("close"))
         self.jump_btn.setIcon(icons.icon("arrow-down"))
         for b in self._bubbles:
             b.restyle()
@@ -332,6 +344,7 @@ class ChatPanel(QWidget):
     busy_changed = Signal(bool)
     status = Signal(str)
     settings_changed = Signal()  # anything settings() returns
+    stop_comparing = Signal()    # with the second model
 
     INDICATOR_REFRESH_MS = 250
 
@@ -405,6 +418,13 @@ class ChatPanel(QWidget):
         self.instructions = InstructionsField()
         lay.addWidget(self.instructions)
 
+        self.format_note = QLabel()  # a second model that is asked in another way than it is used to
+        self.format_note.setTextFormat(Qt.PlainText)
+        self.format_note.setWordWrap(True)
+        self.format_note.setProperty("role", "muted")
+        self.format_note.hide()
+        lay.addWidget(self.format_note)
+
         self.panes = {
             "edited": ChatColumn("Edited model", "edited", "Ask the model something to see what your edits do. "
                                  "Type below, or start with one of these:", STARTERS),
@@ -417,6 +437,7 @@ class ChatPanel(QWidget):
             self.split.addWidget(col)
         self.split.setChildrenCollapsible(False)
         self.box_o = self.panes["original"]
+        self.box_o.closed.connect(self.stop_comparing)
         self.box_o.hide()
         self.panes["edited"].header.hide()  # with one model there is nothing to tell apart
         lay.addWidget(self.split, 1)
@@ -555,20 +576,74 @@ class ChatPanel(QWidget):
     def busy(self):
         return self.worker is not None
 
+    # --- which models answer
+    @property
+    def second(self):
+        """The model to compare with, or None if that is the open model's own original."""
+        return getattr(self.store, "second", None)
+
+    def _titles(self) -> dict[str, str]:
+        """What the models are called, above the columns and in a saved chat."""
+        if self.second is None:
+            return {"edited": "Edited model", "original": "Original model"}
+        mine, other = system.last_part(self.store.model_id or ""), self.second.name
+        if other == mine:
+            other += " (second model)"
+        return {"edited": f"{mine}, with your edits" if self.store.edited_names() else mine, "original": other}
+
+    def second_changed(self):
+        """Another model is compared with now. Its column starts again: it didn't say what is in there."""
+        if self.worker:
+            return
+        pane = "original"
+        self.kept.clear()
+        self.histories[pane] = self.histories[pane][:1]
+        self.left_out[pane] = 0
+        self.panes[pane].clear()
+        self._ai_bubbles.pop(pane, None)
+        self._stats.pop(pane, None)
+        old = self._removed
+        if old:  # messages that can still be brought back
+            self.panes[pane].drop(old.bubbles[pane])
+            old.bubbles[pane], old.messages[pane], old.left_out[pane] = [], [], 0
+            old.ai_bubbles.pop(pane, None)
+            old.stats.pop(pane, None)
+        self._show_state()
+        self.refresh_state()
+
+    def _name_columns(self):
+        titles, second, comparing = self._titles(), self.second, self.compare.isChecked()
+        for pane, col in self.panes.items():
+            if col.title.full_text() != titles[pane]:
+                col.title.setText(titles[pane])
+        button = self.box_o.close_btn
+        button.setVisible(second is not None)
+        button.setEnabled(not self.store.busy_reason)
+        if second is not None:
+            button.setToolTip(f"Stop comparing with {second.name}")
+            button.setAccessibleName(button.toolTip())
+            self.format_note.setText(f"{second.name} expects chats in another format. Here both models get the open "
+                                     "model's, so it may answer a little differently than it does by itself.")
+        self.format_note.setVisible(comparing and second is not None and not second.same_format)
+
     def _answered(self, pane) -> int:
         return sum(m["role"] == "assistant" for m in self.histories[pane])
 
     def _update_original_hint(self):
         behind = len(self.turns) - self._answered("original")
-        hint = self.ORIGINAL_HINT
+        hint, name = self.ORIGINAL_HINT, "The untouched model"
+        if self.second is not None:
+            name = self.second.name
+            hint = f"The replies of {name} appear here."
         if behind:
-            hint = (f"The untouched model will answer your {_count(behind, 'earlier message')} first, "
+            hint = (f"{name} will answer your {_count(behind, 'earlier message')} first, "
                     "so both models have had the same conversation.")
         self.panes["original"].hint.setText(hint)
 
     def refresh_state(self, *_):
         """Enable/disable what can be done now and say why not, in tooltips and the input placeholder."""
         loaded = bool(getattr(self.store, "loaded", False))
+        self._name_columns()
         opening = not loaded and self.store.busy_kind == "load"
         self.settings_card.set_model(getattr(self.store, "model", None))
         busy = self.busy()
@@ -598,7 +673,10 @@ class ChatPanel(QWidget):
         for b in self.panes["edited"].starters:
             b.setVisible(loaded)
             b.setEnabled(not busy and not other)
-        self.panes["edited"].hint.setText("Ask the model something to see what your edits do. Type below, or start "
+        self.panes["edited"].hint.setText("Ask something, and both models answer. Type below, or start with one of "
+                                          "these:" if loaded and self.second is not None and self.compare.isChecked()
+                                          else
+                                          "Ask the model something to see what your edits do. Type below, or start "
                                           "with one of these:" if loaded else
                                           "The model is being opened. You can chat with it here in a moment." if opening
                                           else "Open a model first. Then you can chat with it here and see what your "
@@ -680,6 +758,7 @@ class ChatPanel(QWidget):
             self._update_original_hint()
         self._show_differences()
         self._update_context()
+        self.refresh_state()
 
     @staticmethod
     def width_to_compare() -> int:
@@ -982,7 +1061,7 @@ class ChatPanel(QWidget):
             return
         label = ""
         if "original" in self._ai_bubbles:
-            label = ("Edited" if self._active == "edited" else "Original") + " model: "
+            label = f"{self._titles()[self._active]}: "
         info, read = self._stats.get(self._active), self._read.get(self._active)
         if self.worker.stop_flag.is_set():
             text = "Stopping…"
@@ -1076,12 +1155,12 @@ class ChatPanel(QWidget):
         if instructions:
             parts += [head(2, "Instructions"), instructions]
         replies = {k: [m["content"] for m in h if m["role"] == "assistant"] for k, h in self.histories.items()}
-        both = self.compare.isChecked() and bool(replies["original"])
+        both, titles = self.compare.isChecked() and bool(replies["original"]), self._titles()
         for i, turn in enumerate(self.turns):
-            parts += [head(2, "You"), turn.text, head(2, "Edited model" if both else "AI"),
+            parts += [head(2, "You"), turn.text, head(2, titles["edited"] if both else "AI"),
                       replies["edited"][i].strip() or "(nothing)"]
             if both and i < len(replies["original"]):
-                parts += [head(2, "Original model"), replies["original"][i].strip() or "(nothing)"]
+                parts += [head(2, titles["original"]), replies["original"][i].strip() or "(nothing)"]
         return "\n\n".join(parts) + "\n"
 
     def export_chat(self):

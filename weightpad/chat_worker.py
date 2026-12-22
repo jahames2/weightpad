@@ -21,8 +21,10 @@ from PySide6.QtCore import QThread, Signal
 
 from . import models
 from .confidence import Recorder, Word
+from .diff import Cancelled
 from .edits import EditError
 from .prompting import PromptTooLong, context_limit, fit_prompt, model_sampling
+from .scoring import AnalysisError
 
 BLOCK = 64                # tokens read at once; Stop is looked at in between
 SPARE_MEMORY = 512 << 20  # bytes: with less free than this, nothing is kept
@@ -37,12 +39,13 @@ class Stopped(Exception):
 class _Kept:
     model: weakref.ref
     revision: int
+    second: object  # the model to compare with at that time, if any
     ids: torch.Tensor
     cache: object
 
 
 class KeptPrompts:
-    """What each model (edited, original) made of the conversation so far. Only ever in memory."""
+    """What each model (the edited one and the one beside it) made of the chat so far. Only ever in memory."""
 
     def __init__(self):
         self._kept: dict[str, _Kept] = {}
@@ -71,7 +74,7 @@ class KeptPrompts:
         if cache is None:
             return None, 0
         end = (ids.shape[1] - 1) // BLOCK * BLOCK  # at least one token has to be left for generate()
-        if old and old.model() is model and old.revision == store.revision:
+        if old and old.model() is model and old.revision == store.revision and old.second is store.second:
             known = _shared(old.ids, ids[0, :end]) // BLOCK * BLOCK
             if known and _shorten(old.cache, old.ids.shape[0] - known):
                 cache = old.cache
@@ -90,7 +93,8 @@ class KeptPrompts:
                 progress(done, ids.shape[1])
         finally:
             if done and cache.get_seq_length() == done:  # not after an error in the middle of a block
-                self._kept[pane] = _Kept(weakref.ref(model), store.revision, ids[0, :done].clone(), _copy(cache))
+                self._kept[pane] = _Kept(weakref.ref(model), store.revision, store.second, ids[0, :done].clone(),
+                                         _copy(cache))
         return cache, known
 
 
@@ -155,16 +159,20 @@ class ReplyInfo:
         return (self.prompt + self.tokens) / self.limit if self.limit else None
 
 
-def explain_error(ex: Exception, edited: bool = True) -> str:
-    """What went wrong and what to do about it, in plain words. `edited`: the numbers aren't the original ones."""
+def explain_error(ex: Exception, edited: bool = True, second: str | None = None) -> str:
+    """What went wrong and what to do about it, in plain words. `edited`: the numbers aren't the original ones.
+    `second`: the name of the second model, if that was the one answering."""
     text = str(ex)
     if isinstance(ex, PromptTooLong):
         return text
-    if isinstance(ex, EditError):
+    if isinstance(ex, (EditError, AnalysisError)):
         return ex.user_message
     if isinstance(ex, MemoryError) or "allocate memory" in text or "out of memory" in text:
         return ("There isn't enough free memory for this reply. Close other programs, or start a new chat, and try "
                 "again.")
+    if "probability tensor" in text and second:
+        return (f"The numbers of “{second}” are broken or far too large, so it can't work out a next word. Tools → "
+                "Model health check can say what is wrong with it. Stop comparing with it, or choose another model.")
     if "probability tensor" in text and not edited:
         return ("This model's own numbers are broken or far too large, so it can't work out a next word. Your edits "
                 "didn't cause this. Choose Tools → Model health check to see what is wrong with it.")
@@ -178,8 +186,9 @@ class GenWorker(QThread):
     """Writes one reply per pane. A pane that is behind (Compare was just turned on, or a reply was
     stopped) first answers the earlier messages it missed, so both models have had the same conversation."""
 
-    token = Signal(str, str)         # pane ("edited"/"original"), text
-    reading = Signal(str, int, int)  # pane, tokens read, tokens to read
+    # The pane is "edited", or "original" for the model beside it, also when that is a second model.
+    token = Signal(str, str)         # pane, text
+    reading = Signal(str, int, int)  # pane, tokens read, tokens to read; before that, tables of the second model
     left_out = Signal(str, int)      # pane, how many of the oldest questions the model no longer sees
     writing = Signal(str, object)    # pane, ReplyInfo, when the first token is there; it stays up to date
     pane_done = Signal(str, str)     # pane, full reply (once per answered message)
@@ -198,6 +207,7 @@ class GenWorker(QThread):
         self.kept = kept or KeptPrompts()
         self._left_out = dict(left_out or {})
         self.model, self.tokenizer = store.model, store.tokenizer
+        self.second = store.second if compare else None
         self.stop_flag = threading.Event()
 
     def _prompt(self, pane, messages, s):
@@ -207,7 +217,8 @@ class GenWorker(QThread):
             if s["instructions"].strip():
                 messages.insert(0, {"role": "system", "content": s["instructions"]})
         before = self._left_out.get(pane, 0)
-        prompt = fit_prompt(self.tokenizer, messages, context_limit(self.model), s["max_tokens"], before)
+        limit = self.second.limit if self.second and pane == "original" else context_limit(self.model)
+        prompt = fit_prompt(self.tokenizer, messages, limit, s["max_tokens"], before)
         if prompt.left_out != before:
             self._left_out[pane] = prompt.left_out
             self.left_out.emit(pane, prompt.left_out)
@@ -300,13 +311,17 @@ class GenWorker(QThread):
             messages += [{"role": "assistant", "content": out}, {"role": "user", "content": text}]
 
     def run(self):
-        edited = any(self.store.is_changed(name) for name in self.store.edited_names())
+        edited, second = any(self.store.is_changed(name) for name in self.store.edited_names()), None
         try:
             self._answer("edited", self.settings)
             if self.compare and not self.stop_flag.is_set():
-                edited = False
-                with self.store.original_weights(self.lease):
+                edited, second = False, self.second.name if self.second else None
+                with self.store.compared_weights(
+                        self.lease, lambda done, of, _text: self.reading.emit("original", done, of),
+                        self.stop_flag.is_set):
                     self._answer("original", self.original_settings, self.queue)
+        except Cancelled:
+            pass  # Stop was pressed before the second model was there
         except Exception as ex:  # noqa: BLE001 - shown to the user
-            self.failed.emit(explain_error(ex, edited))
+            self.failed.emit(explain_error(ex, edited, second))
         self.finished_all.emit()

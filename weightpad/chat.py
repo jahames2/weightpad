@@ -641,7 +641,7 @@ class ChatPanel(QWidget):
         buttons = (self.sure_btn, self.settings_btn, self.export_btn, self.new_btn)
         comparing = self.compare.isChecked()
         for words, title, name in ((True, True, self.MARK), (False, True, self.MARK), (False, False, self.MARK),
-                                   (False, False, "Differences")):
+                                   (False, False, "Differences"), (False, False, "Marks")):
             for b in buttons:
                 b.setText(b.full_text if words else "")
             self.title.setVisible(title or not comparing)

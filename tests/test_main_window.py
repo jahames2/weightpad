@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
-from weightpad import theme
+from weightpad import system, theme
 
 from conftest import build_model
 from window_helpers import fresh_theme_bus
@@ -18,7 +18,7 @@ def isolated_settings(tmp_path, monkeypatch):
     # On Linux NativeFormat == IniFormat, so this keeps the real ~/.config untouched
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    QSettings("weightpad", "weightpad").clear()
+    system.settings().clear()
     fresh_theme_bus(monkeypatch)
     yield
 
@@ -51,7 +51,7 @@ def test_first_run_shows_welcome_and_remembers(window, qtbot):
     assert window.welcome.isVisible()
     window.welcome.close_overlay()
     assert not window.welcome.isVisible()
-    assert QSettings("weightpad", "weightpad").value("ui/welcome_done", False, type=bool)
+    assert system.settings().value("ui/welcome_done", False, type=bool)
     window.a_welcome.trigger()
     assert window.welcome.isVisible()
 
@@ -111,7 +111,7 @@ def test_theme_toggle_and_persist(window, qapp):
     before = theme.name()
     window._toggle_theme()
     assert theme.name() != before
-    assert QSettings("weightpad", "weightpad").value("ui/theme") == theme.name()
+    assert system.settings().value("ui/theme") == theme.name()
     window.set_theme(before)
 
 
@@ -132,7 +132,7 @@ def test_compare_action_syncs_with_chat(window):
 
 def test_geometry_saved_on_close(window):
     window._save_ui()
-    s = QSettings("weightpad", "weightpad")
+    s = system.settings()
     assert s.value("ui/geometry") is not None and s.value("ui/split") is not None
 
 
@@ -240,11 +240,14 @@ def test_welcome_card_keeps_the_keyboard_and_gives_it_back(window, qtbot):
     window.search.setFocus()
     qtbot.waitUntil(lambda: window.focusWidget() is window.search)
     window.a_welcome.trigger()
-    for key, mod in ((Qt.Key_Tab, Qt.NoModifier), (Qt.Key_Tab, Qt.NoModifier), (Qt.Key_Backtab, Qt.ShiftModifier)):
+    first, second = window.welcome.break_btn, window.welcome.ok_btn
+    assert window.focusWidget() is first
+    for key, mod, there in ((Qt.Key_Tab, Qt.NoModifier, second), (Qt.Key_Tab, Qt.NoModifier, first),
+                            (Qt.Key_Backtab, Qt.ShiftModifier, second)):
         qtbot.keyClick(window.focusWidget(), key, mod)
-        assert window.focusWidget() is window.welcome.ok_btn
+        assert window.focusWidget() is there
     window.focus_chat()
-    assert window.focusWidget() is window.welcome.ok_btn
+    assert window.focusWidget() is first
     qtbot.keyClick(window.focusWidget(), Qt.Key_Escape)
     assert not window.welcome.isVisible() and window.focusWidget() is window.search
     window.focus_chat()
@@ -375,10 +378,13 @@ def test_lines_between_panels_stay_behind_an_open_card(window, qtbot):
     window.welcome.close_overlay()
     window.a_welcome.trigger()
     window.resize(1200, 760)
-    qtbot.wait(30)
-    order = window.children()  # from the back to the front
-    lines = window.findChildren(QWidget, "qt_qmainwindow_extended_splitter", Qt.FindDirectChildrenOnly)
-    assert lines and all(order.index(line) < order.index(window.welcome) for line in lines)
+
+    def behind():
+        order = window.children()  # from the back to the front
+        lines = window.findChildren(QWidget, "qt_qmainwindow_extended_splitter", Qt.FindDirectChildrenOnly)
+        return lines and all(order.index(line) < order.index(window.welcome) for line in lines)
+
+    qtbot.waitUntil(lambda: bool(behind()), timeout=3000)
 
 
 def test_a_card_holds_back_the_windows_shortcuts(window, qtbot):

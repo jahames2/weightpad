@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu, QSizePolicy, QToolBar, QToolButton, QWidget
 
-from . import icons, theme
+from . import icons, system, theme
 
 NO_MODEL_TIP = "Load a model first"
 
@@ -103,7 +103,7 @@ class Commands:
         for a in self.win.findChildren(QAction):
             if id(a) not in known and not a.shortcut().isEmpty():
                 rows.append((a.shortcut().toString(QKeySequence.NativeText), a.text()))
-        rows += WIDGET_KEYS
+        rows += [(system.keys(k), text) for k, text in WIDGET_KEYS]
         return [(keys, text.replace("&", "").rstrip("…")) for keys, text in rows]
 
 
@@ -213,6 +213,8 @@ def build_actions(win):
             ("blind", "Blind taste test", "blind", "Tell your edited model from the original without names"))]
     win.a_report = A("save_report", "Save a report…", win.save_report, "report", None,
                      "One file with your edits, what they changed and the results of your experiments", model)
+    win.a_break = A("first_break", "Break your first AI", lambda: win.first_break.start(), "sparkle", None,
+                    "Scramble some of a small model's numbers, ask it something, and repair it again")
     win.a_welcome = A("welcome", "Welcome tour", win.show_welcome, "sparkle", None, "Show the 4-step guide again")
     win.a_explain = A("explain", "What am I looking at?", win._explain, "help", "F1")
     win.a_shortcuts = A("shortcuts", "Keyboard shortcuts", win._shortcuts)
@@ -271,7 +273,7 @@ def build_menus(win):
     _fill(t, win.a_tools, None, *win.experiment_actions, None, win.a_report, None, win.a_agents)
 
     h = mb.addMenu("&Help")
-    _fill(h, win.a_welcome, win.a_explain, win.a_shortcuts, None, win.a_support, win.a_about)
+    _fill(h, win.a_break, win.a_welcome, win.a_explain, win.a_shortcuts, None, win.a_support, win.a_about)
 
 
 def _split_button(action, menu):
@@ -334,7 +336,7 @@ def build_toolbar(win):
     win.open_btn = _split_button(win.a_models, om)
     load_btn = _split_button(win.a_load, win.examples_menu)
     for a, short in ((win.a_compare, "Compare"), (win.a_export, "Save model"), (win.a_support, "Support"),
-                     (win.a_palette, "Find anything   Ctrl+K")):
+                     (win.a_palette, system.keys("Find anything   Ctrl+K"))):
         a.setIconText(short)  # menus and the palette keep the full text
     for a in (win.a_models, win.a_load, win.a_export, win.a_save, win.a_tools, win.a_compare, win.a_support,
               win.a_palette):

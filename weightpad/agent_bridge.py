@@ -26,6 +26,7 @@ from pathlib import Path
 
 from . import __version__
 from .agent_permissions import scrub
+from .system import data_dir
 
 PROTOCOL = 1
 HELLO = "weightpad-agent"
@@ -37,6 +38,7 @@ CANCEL_WAIT = 10.0
 SILENCE = 5.0            # seconds without news from the window before the agent is told again what it waits for
 INSTALL = "mcp>=2.4,<3"
 
+NOT_HERE = "Agents can't connect to WeightPad on Windows yet, only on Linux and macOS."
 NOT_OPEN = ("WeightPad can't be reached. Ask the user to open WeightPad, choose Tools → Agents, and turn on "
             "“Let agents connect”. Then try again.")
 STILL_WAITING = ("The user hasn't answered yet. WeightPad is asking them whether you may connect. Tell them to look at "
@@ -73,11 +75,10 @@ PROMPTS = {  # name: (title, what it does, the text)
 
 
 # ------------------------------------------------------------------- where WeightPad is
-def command_file(env=os.environ) -> Path:
+def command_file() -> Path:
     """The command that starts this program, one argument per line. The Claude plugin reads it (plugins/weightpad), so
     that nobody has to type where they put WeightPad."""
-    base = env.get("XDG_DATA_HOME", "")
-    return (Path(base) if os.path.isabs(base) else Path.home() / ".local" / "share") / "weightpad" / "agent-command"
+    return data_dir() / "agent-command"
 
 
 def remember_command(command: list[str]) -> None:
@@ -396,7 +397,7 @@ def main() -> int:
     from importlib.util import find_spec
 
     if not hasattr(socket, "AF_UNIX"):
-        print("Agents can only connect to WeightPad on Linux and macOS.", file=sys.stderr)
+        print(NOT_HERE, file=sys.stderr)
         return 1
     if find_spec("mcp") is None:
         print("WeightPad's agent support isn't installed. Install it with:\n\n"

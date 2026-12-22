@@ -6,11 +6,11 @@ import os
 import shutil
 
 import pytest
-from PySide6.QtCore import QSettings, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from conftest import assert_params_equal, build_chat_model, build_tokenizer, snapshot
-from weightpad import models
+from weightpad import models, system
 from weightpad.model_store import LoadError, ModelStore
 from window_helpers import *  # noqa: F403
 from window_helpers import fill, mlp, open_and_wait, session_file, write_json
@@ -476,7 +476,7 @@ def test_edits_that_are_switched_off_need_no_memory(win, env, monkeypatch):
 
 
 def test_settings_remember_the_model(win, tiny_model):
-    assert QSettings("weightpad", "weightpad").value("last_model") == tiny_model
+    assert system.settings().value("last_model") == tiny_model
 
 
 def test_an_error_does_not_leave_an_old_success_message(win, env, tmp_path, tiny_model):

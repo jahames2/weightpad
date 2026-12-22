@@ -4,13 +4,14 @@
 import json
 import os
 import struct
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QSettings
 
-from weightpad import models
+from weightpad import models, system
 from weightpad.models import GB, Source, SourceError
 
 
@@ -60,7 +61,7 @@ def test_local_folder_and_files(tmp_path):
     g = tmp_path / "x.gguf"
     g.write_bytes(b"GGUF")
     assert models.parse(str(g)).kind == "gguf_file"
-    assert models.parse("file://" + str(g)).kind == "gguf_file"
+    assert models.parse(g.as_uri()).kind == "gguf_file"
     where, kw = models.load_args(str(g))
     assert where == str(tmp_path.resolve()) and kw == {"gguf_file": "x.gguf"}
     assert models.load_args(str(d)) == (str(d.resolve()), {})
@@ -220,7 +221,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path / "home"))
     (tmp_path / "home").mkdir()
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "config"))
-    QSettings("weightpad", "weightpad").clear()
+    system.settings().clear()
     return tmp_path
 
 
@@ -749,6 +750,7 @@ def test_removing_never_follows_links_out_of_the_model(isolated):
     assert [m.model_id for m in models.downloaded_models()] == ["a/bc"]  # a name that starts the same
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the library only shares files where it can link them")
 def test_shared_store_is_counted_and_tidied_by_the_library(isolated):
     """huggingface_hub 2 keeps one copy of files that several models have in common."""
     from huggingface_hub.utils import _shared_blobs

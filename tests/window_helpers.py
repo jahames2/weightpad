@@ -13,7 +13,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QMessageBox
 
 from conftest import build_chat_model, build_tokenizer
-from weightpad import icons, models, theme
+from weightpad import icons, models, system, theme
 from weightpad.models_dialog import ModelsDialog
 
 __all__ = ["env", "make_window", "tiny_model", "other_model", "open_and_wait", "mlp", "fill", "write_json",
@@ -37,8 +37,8 @@ def env(tmp_path, monkeypatch, qapp):
                         data=tmp_path / "data")
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(e.data))
-    QSettings("weightpad", "weightpad").clear()
-    QSettings("weightpad", "weightpad").setValue("ui/welcome_done", True)
+    system.settings().clear()
+    system.settings().setValue("ui/welcome_done", True)
     fresh_theme_bus(monkeypatch)
     monkeypatch.setattr(main, "show_error", lambda _p, title, text, details="": e.errors.append((title, text)))
 

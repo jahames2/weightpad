@@ -5,8 +5,8 @@ import threading
 import time
 
 import pytest
-from PySide6.QtCore import QSettings
 
+from weightpad import system
 from weightpad.jobs import Job
 from window_helpers import *  # noqa: F403
 from window_helpers import fill, mlp, open_and_wait
@@ -69,7 +69,7 @@ def test_close_during_a_load(win, qtbot, gate, other_model, tiny_model, monkeypa
     gate.set()
     qtbot.waitUntil(lambda: not win.isVisible(), timeout=20000)
     assert win.loader is None and not Job._running
-    assert QSettings("weightpad", "weightpad").value("last_model") == tiny_model
+    assert system.settings().value("last_model") == tiny_model
 
 
 def slow_save(monkeypatch, gate, error=None):

@@ -1,21 +1,30 @@
+<img src="packaging/icons/hicolor/128x128/apps/weightpad.png" width="88" align="left" alt="">
+
 # WeightPad
 
-**Open a small AI model, change its numbers like a spreadsheet, and chat with the result.**
-WeightPad shows the edited model's answers next to the original's, so you can see for yourself what
-your changes did.
+**Change an AI's mind, one number at a time.**
+<br clear="left">
 
-![The WeightPad window: the model's parts on the left, a table of its numbers in the middle, the chat on the right](docs/screenshots/start.png)
+![“Break your first AI” is clicked. The edited model says the capital of France is St. Louis, the original says Paris. After “Repair it”, both say Paris again.](docs/screenshots/break.gif)
+
+Open a small AI model, change its numbers like a spreadsheet, and chat with the result. WeightPad shows the
+edited model's answers next to the original's, so you can see for yourself what your changes did.
 
 An AI chat model is a big pile of numbers. In one test with Qwen2.5 0.5B, we set the **smallest 30%** of
 the numbers in every table to zero, and it still answered "The capital of France is Paris." With a
 **random 10%** set to zero instead, it wrote nonsense. WeightPad is for trying things like that yourself.
 
-- Free and open source, for Linux.
+- Free and open source, for Linux, Windows and macOS.
 - Runs on your own computer, without a graphics card or an account.
 - No coding or AI knowledge needed.
 - You can undo every edit, and the model's own files are never changed.
 
 ## Quick start
+
+**Windows and Mac:** [download the .zip](https://github.com/jahames2/weightpad/archive/refs/heads/main.zip) and
+extract it. On a Mac, also install Python from [python.org](https://www.python.org/downloads/). Then double-click **WeightPad.bat** on Windows, or **WeightPad.command** on a Mac.
+
+**Linux:**
 
 ```bash
 git clone https://github.com/jahames2/weightpad.git
@@ -23,10 +32,28 @@ cd weightpad
 ./run.sh
 ```
 
-The first start downloads about 350 MB of Python packages into the project folder, which usually takes
-a few minutes. If something is missing on your computer, `run.sh` tells you what to install.
+The first start downloads about 350 MB of Python packages, which usually takes a few minutes. If something is
+missing on your computer, such as Python, WeightPad tells you what to install.
 
-Then:
+<details>
+<summary>Windows or your Mac warns you about the file?</summary>
+
+Both warn about programs from makers they don't know, and a small free project like this one hasn't paid to be
+known. The files are plain text, so you can open them in an editor and read what they do first.
+
+- **Windows:** in the blue window, choose *More info*, then *Run anyway*.
+- **Mac:** choose *Done* in the warning, not *Move to Trash*. Then open *System Settings → Privacy & Security*,
+  scroll down, choose *Open Anyway* and enter your password. If Terminal asks whether it may use your Downloads
+  folder, allow it.
+
+</details>
+
+On a Mac, leave the Terminal window open while you use WeightPad, and press ⌘ wherever this page says Ctrl.
+
+When the window opens, click **Break your first AI**. WeightPad gets a small model (270 MB), scrambles some of its numbers, and asks it
+and the original the same question. **Repair it** puts every number back.
+
+To do it yourself:
 
 1. In the **Models** window, click **Download and open** next to a model. Qwen2.5 0.5B is a good first
    choice, and half of the example presets are made for it.
@@ -35,6 +62,8 @@ Then:
 4. Press Ctrl+Z to undo, and try *Delete random %* with 10%.
 
 ## What you can do
+
+![The WeightPad window: the model's parts on the left, a table of its numbers in the middle, the chat on the right](docs/screenshots/start.png)
 
 **Change numbers.** Click a cell and type, paste a block from a spreadsheet, or select cells and press
 Delete. Bulk tools change thousands or millions at once: delete a share of the numbers, add noise,
@@ -76,14 +105,16 @@ WeightPad saves your unfinished edits as you work and brings them back at the ne
 
 ## Requirements
 
-- **Linux.** WeightPad is developed and tested on a Debian-based distribution.
-- **Python 3.11 or newer.**
+- **Linux, Windows 10 or 11, or a Mac with an Apple chip** (M1 or newer) and macOS 14 or newer.
+- **Python 3.11 or newer.** On Windows, WeightPad.bat offers to install it. The Python from the Microsoft Store
+  doesn't work for this.
 - **Memory:** 8 GB is enough for the smaller models below.
 - **Disk:** about 2 GB free for the installation (it uses about 1.4 GB), plus the models.
 
-Nobody has tried WeightPad on macOS or Windows yet. `run.sh` is a Bash script and the app menu entry is
-for Linux desktops, so on Windows neither would work as it is. If you try either system, please
-[tell us how it went](CONTRIBUTING.md#reporting-a-problem).
+WeightPad is developed on Linux. Windows is new: every change is tested on it automatically, but nobody has
+worked with it there for long. **The Mac version is a first try that hasn't run on a real Mac yet.** If something
+doesn't work, please
+[tell us](CONTRIBUTING.md#reporting-a-problem). AI agents can't connect on Windows yet.
 
 These are the recommended models. All have the Apache-2.0 licence and download without an account.
 
@@ -106,11 +137,16 @@ about models that don't fit.
 ./run.sh --remove-desktop    # take it out again
 ```
 
-This works without admin rights and only affects your own user account.
+This is for Linux. It works without admin rights and only affects your own user account. On Windows, WeightPad.bat
+asks after the first setup whether you want it in the Start menu.
 
-To uninstall WeightPad, run the second command and delete the project folder. Your presets stay in
-`~/.local/share/weightpad`, and downloaded models stay in Hugging Face's folder, usually
-`~/.cache/huggingface`. You can remove models in the Models window first.
+**To uninstall WeightPad**, remove the menu entry and delete the project folder. On Windows, also delete the folder
+`%LOCALAPPDATA%\weightpad`, which holds the Python packages. These stay until you delete them:
+
+- Your presets, in `~/.local/share/weightpad` (Windows: `%APPDATA%\weightpad`, Mac:
+  `~/Library/Application Support/weightpad`).
+- Downloaded models, in Hugging Face's folder, usually `.cache/huggingface` in your home folder. You can remove
+  them in the Models window first.
 
 ## Use your own model
 
@@ -226,7 +262,7 @@ only keeps them if you save them.
 
 WeightPad goes online only for these:
 
-- **Installing:** `run.sh` downloads packages from pytorch.org and pypi.org at the first start, and
+- **Installing:** the starter (`run.sh` or `WeightPad.bat`) downloads packages from pytorch.org and pypi.org at the first start, and
   again when an update needs different ones or the installation has to be repaired.
 - **Models:** it contacts huggingface.co when you check a link or download a model, and when an agent
   downloads one for you. Opening a model that is already on your computer doesn't go online.
@@ -237,8 +273,8 @@ programs with their own connections (see [the note above](#let-an-ai-agent-help)
 ## Support WeightPad
 
 WeightPad is powered by donations. A friendly card says so at every start, and there is a heart button in
-the toolbar. No feature is locked, and WeightPad doesn't track whether you give. The donation page is
-coming soon.
+the toolbar. No feature is locked, and WeightPad doesn't track whether you give. You can
+[donate on Ko-fi](https://ko-fi.com/jahames1).
 
 ## More
 
@@ -246,7 +282,7 @@ coming soon.
 - [Contributing and reporting problems](CONTRIBUTING.md)
 
 <details>
-<summary>Installing without run.sh</summary>
+<summary>Installing without run.sh (Linux)</summary>
 
 ```bash
 python3 -m venv .venv

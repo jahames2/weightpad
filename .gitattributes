@@ -1,0 +1,8 @@
+# Kept byte for byte: cmd.exe wants Windows line ends, sh wants Unix ones, whatever Git is set to.
+*.bat -text
+*.sh text eol=lf
+*.command text eol=lf
+plugins/weightpad/scripts/* text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.svg text eol=lf

@@ -8,8 +8,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QWidget
+
+from weightpad import system
 
 pytest_plugins = ["pytester"]
 CONFTEST = Path(__file__).with_name("conftest.py")
@@ -26,7 +27,7 @@ def test_folders_and_settings_are_temporary():
     for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HF_HOME"):
         assert Path(os.environ[var]).is_relative_to(scratch()), var
     assert Path(constants.HF_HUB_CACHE).is_relative_to(scratch())
-    assert Path(QSettings("weightpad", "weightpad").fileName()).is_relative_to(scratch())
+    assert Path(system.settings().fileName()).is_relative_to(scratch())
     out = subprocess.run([sys.executable, "-c", "from huggingface_hub import constants; print(constants.HF_HUB_CACHE)"],
                          capture_output=True, text=True, check=True).stdout.strip()
     assert Path(out).is_relative_to(scratch())
@@ -34,7 +35,7 @@ def test_folders_and_settings_are_temporary():
 
 @pytest.mark.parametrize("_round", [1, 2])
 def test_settings_do_not_leak_between_tests(_round):
-    s = QSettings("weightpad", "weightpad")
+    s = system.settings()
     assert s.value("leak") is None
     s.setValue("leak", True)
 
@@ -94,4 +95,5 @@ def test_network_use_fails_the_test_even_when_swallowed(pytester):
 def test_child_processes_have_no_network():
     code = "import urllib.request as r; r.urlopen('https://example.com', timeout=2)"
     p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert p.returncode and "Connection refused" in p.stderr
+    assert p.returncode and ("Connection refused" in p.stderr or "WinError 10061" in p.stderr
+                             or "timed out" in p.stderr)  # Windows tries a closed port for two seconds

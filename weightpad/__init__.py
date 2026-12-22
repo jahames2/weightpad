@@ -2,4 +2,4 @@
 # Copyright (C) 2026 jahames
 """WeightPad: open a local language model, edit its numbers, chat with the result."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"

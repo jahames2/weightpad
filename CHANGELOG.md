@@ -2,6 +2,20 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.3.0 — 2026-12-22
+
+- **WeightPad runs on Windows.** Double-click `WeightPad.bat`: it sets everything up the first time, offers to
+  install Python if there is none, and can add WeightPad to the Start menu.
+- **A first version for Macs with an Apple chip.** Double-click `WeightPad.command`. It hasn't run on a real Mac
+  yet, so please tell us how it goes.
+- **“Break your first AI.”** The first start now offers to scramble some of a small AI's numbers, show its new
+  answer next to the old one, and repair it again. It is also in the Help menu.
+- A look of its own: a new icon, orange and blue as WeightPad's colours, and purple only for what you changed.
+- When there was no room left for a `.gguf` file, Windows named the wrong reason and kept the half-written file.
+- Reports leave out Windows folder names too, so your user name doesn't end up in them.
+- The donate button opens WeightPad's page on Ko-fi.
+- Windows is new and only tested automatically so far. AI agents can't connect on Windows yet.
+
 ## 0.2.1 — 2026-12-22
 
 - A plugin for Claude Code: open a model, then tell Claude what to do with it. It finds WeightPad by itself,

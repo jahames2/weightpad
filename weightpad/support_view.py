@@ -27,7 +27,7 @@ class LinkButton(QPushButton):
     def __init__(self, text, icon, action, role=None):
         super().__init__(f" {text}")  # Qt puts the icon very close to the words
         self.setAccessibleName(text)
-        self._icon, self._action, self._tint = icon, action, "accent_text" if role == "primary" else "text"
+        self._icon, self._action, self._tint = icon, action, "brand_text" if role == "primary" else "text"
         if role:
             self.setProperty("role", role)
         self.setIconSize(QSize(20, 20))

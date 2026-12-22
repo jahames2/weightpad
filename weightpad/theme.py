@@ -20,20 +20,23 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplic
 
 # ----------------------------------------------------------------------------- palettes
 # Heatmap uses blue <-> orange, which stays distinguishable for the common forms of
-# colour blindness (unlike red <-> green). "edited" is purple and is always paired with a
+# colour blindness (unlike red <-> green). "edited" is purple, which nothing else is, and is always paired with a
 # non-colour marker (a corner mark) so it never relies on colour alone.
 PALETTES: dict[str, dict[str, str]] = {
     "dark": {
-        "bg": "#121218",          # window background (matches the jahames ice desktop)
+        "bg": "#121218",          # window background
         "surface": "#1a1a24",     # panels, inputs, table cells
         "surface_alt": "#22222f", # headers, hover, alternate areas
         "raised": "#2a2a3a",      # chips, bubbles, menus
         "border": "#34344a",
         "text": "#e6e6f0",
         "muted": "#a0a0b4",       # secondary text (>= 4.5:1 on bg and surface)
-        "accent": "#8f8fe0",      # ice violet
+        "brand": "#f08c3a",       # WeightPad's orange: the one main button of a screen
+        "brand_text": "#1a1108",
+        "accent": "#6cacf0",      # WeightPad's blue: what is chosen, and where the keyboard is
         "accent_text": "#121218", # text on an accent fill
-        "selection": "#333359",   # dark enough for muted text on a selected row
+        "selection": "#203853",   # dark enough for muted text on a selected row
+        "marked": "#3c3c4e",      # selected cells of the table, where blue already means negative
         "edited": "#d29be8",
         "zero": "#9696aa",        # numbers that are exactly 0
         "you": "#87afd7",
@@ -55,9 +58,12 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#c9c9d8",
         "text": "#1c1c28",
         "muted": "#55556a",
-        "accent": "#5050b0",
+        "brand": "#f08c3a",
+        "brand_text": "#1a1108",
+        "accent": "#1f5fae",
         "accent_text": "#ffffff",
-        "selection": "#d6d6f5",
+        "selection": "#cfe1f8",
+        "marked": "#d8d8e2",
         "edited": "#8a2fae",
         "zero": "#5a5a6e",
         "you": "#2f5f9a",
@@ -208,13 +214,14 @@ def contrast(a: str | QColor, b: str | QColor) -> float:
 # --------------------------------------------------------------------- stylesheet
 def _qss_icons(theme: str) -> dict[str, str]:
     """Write theme-tinted SVGs for Qt stylesheets (which can't tint images). Returns url("...") texts by name."""
-    import os
     from pathlib import Path
 
+    from . import system
+
     icons = Path(__file__).resolve().parent / "icons"
-    chevron, tick = (icons / "chevron-down.svg").read_text(), (icons / "check.svg").read_text()
+    chevron, tick = (icons / "chevron-down.svg").read_text("utf-8"), (icons / "check.svg").read_text("utf-8")
     tick = tick.replace('stroke-width="1.75"', 'stroke-width="3.5"')  # it is drawn very small
-    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "weightpad" / "qss"
+    base = system.cache_dir() / "qss"
     base.mkdir(parents=True, exist_ok=True)
     out = {}
     for key, src, role in (("down", chevron, "muted"), ("down-off", chevron, "border"),
@@ -223,8 +230,8 @@ def _qss_icons(theme: str) -> dict[str, str]:
         for name, svg in ((key, text), (key.replace("down", "up"), text.replace('d="M6 9l6 6 6-6"',
                                                                                'd="M6 15l6-6 6 6"'))):
             f = base / f"{theme}-{name}.svg"
-            if not f.exists() or f.read_text() != svg:
-                f.write_text(svg)
+            if not f.exists() or f.read_text("utf-8") != svg:
+                f.write_text(svg, "utf-8")
             out[name] = f'url("{f.as_posix()}")'
     return out
 
@@ -308,7 +315,7 @@ QPushButton:hover {{ border-color: {p['accent']}; }}
 QPushButton:pressed {{ background: {p['selection']}; }}
 QPushButton:focus {{ border: 2px solid {p['accent']}; padding: 4px 13px; }}
 QPushButton:disabled {{ color: {p['muted']}; background: {p['surface']}; }}
-QPushButton[role="primary"] {{ background: {p['accent']}; color: {p['accent_text']}; border-color: {p['accent']}; font-weight: 600; }}
+QPushButton[role="primary"] {{ background: {p['brand']}; color: {p['brand_text']}; border-color: {p['brand']}; font-weight: 600; }}
 QPushButton[role="primary"]:focus {{ border-color: {p['text']}; }}
 QPushButton[role="primary"]:disabled {{ background: {p['raised']}; color: {p['muted']}; border-color: {p['border']}; }}
 QPushButton[role="chip"] {{ background: {p['surface_alt']}; border-radius: {pill}px; padding: 2px 10px; }}

@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
 """The Models and Save windows: row states, downloads, removal and keyboard use (synthetic files, no network)."""
+import re
 import sys
 import threading
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings, Qt
+from conftest import real_fonts
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QMessageBox, QPushButton
 from test_models import CFG, fake_cached_repo, index_of, isolated, make_folder, shard  # noqa: F401
 
-from weightpad import models, models_dialog, theme
+from weightpad import models, models_dialog, system, theme
 from weightpad.models import HubInfo, Source, SourceError
 from weightpad.models_dialog import DownloadJob, ModelsDialog, SaveModelDialog, how_to_use
 
@@ -62,9 +64,14 @@ def dialog(qtbot):
 def child(isolated, monkeypatch):  # noqa: F811
     """Replace the program that downloads: child("shell script")."""
     def _child(script):
-        p = isolated / "child.sh"
-        p.write_text("#!/bin/sh\n" + script)
-        p.chmod(0o755)
+        if sys.platform == "win32":  # the few commands that are used here, for its own kind of script
+            p = isolated / "child.bat"
+            script = re.sub(r"sleep (\d+)", r"ping -n \1 127.0.0.1 >nul", script.replace("exit ", "exit /b "))
+            p.write_text("@echo off\n" + script.replace("; ", "\n").replace("'", "") + "\n")
+        else:
+            p = isolated / "child.sh"
+            p.write_text("#!/bin/sh\n" + script)
+            p.chmod(0o755)
         monkeypatch.setattr(sys, "executable", str(p))
     return _child
 
@@ -128,11 +135,12 @@ def test_one_remembered_model_survives_a_restart(dialog, isolated):  # noqa: F81
     """QSettings gives a list with one entry back as plain text."""
     g = isolated / "own.gguf"
     g.write_bytes(b"GGUF")
-    QSettings("weightpad", "weightpad").setValue(models_dialog.RECENT_KEY, str(g))
+    system.settings().setValue(models_dialog.RECENT_KEY, str(g))
     assert [m.model_id for m in models_dialog.recent_models(set())] == [str(g)]
 
 
 # ------------------------------------------------------------- names are not HTML
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names")
 def test_names_are_shown_as_text_not_as_html(dialog, isolated, quiet):  # noqa: F811
     make_folder(models.library_dir(create=True), "<b>bold & <img src=x>")
     d = dialog()
@@ -146,6 +154,7 @@ def test_names_are_shown_as_text_not_as_html(dialog, isolated, quiet):  # noqa: 
     assert all(lb.textFormat() == Qt.PlainText for lb in (d.add_error, d.machine, d.foot_note))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names")
 def test_how_to_use_escapes_the_path():
     path = Path("/home/me/<b>x</b> & \"y\"")
     for fmt in ("gguf", "folder"):
@@ -252,6 +261,7 @@ def test_download_that_cannot_start_says_so(qtbot, dialog, monkeypatch):
 
 
 @pytest.mark.parametrize("script", ["kill -9 $$", "exit 3", "echo '[1, 2]'", "echo 'not json'; exit 0"])
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell script")
 def test_download_that_dies_says_so(qtbot, dialog, child, script):
     child(script)
     d = dialog()
@@ -261,6 +271,7 @@ def test_download_that_dies_says_so(qtbot, dialog, child, script):
     assert d.opened == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell script")
 def test_job_reports_exactly_once(qtbot, child):
     child("kill -9 $$")
     job = DownloadJob(smol_info())
@@ -485,6 +496,7 @@ def assert_nothing_cut_off(window, widgets):
             assert w.height() >= w.heightForWidth(w.width()) - 1, w.text()
 
 
+@real_fonts
 def test_models_window_is_readable_with_large_text(qtbot, large_font, dialog, isolated):  # noqa: F811
     fake_cached_repo(isolated, SMOL, HALF)
     fake_cached_repo(isolated, "a/a-model-with-a-rather-long-name-Instruct", READY)
@@ -552,7 +564,7 @@ def test_save_says_exactly_what_is_replaced(qtbot, isolated, make_store):  # noq
 def test_save_names_are_not_html(qtbot, isolated, make_store):  # noqa: F811
     d = SaveModelDialog(make_store(), None, folder=str(isolated / "<b>x</b>"))
     qtbot.addWidget(d)
-    assert d.where.textFormat() == Qt.PlainText and "<b>x</b>" in d.where.text()
+    assert d.where.textFormat() == Qt.PlainText and str(Path("<b>x</b>")) in d.where.text()
 
 
 def test_save_offers_a_folder_when_gguf_would_lose_numbers(qtbot, isolated):  # noqa: F811

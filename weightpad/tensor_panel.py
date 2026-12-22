@@ -10,7 +10,7 @@ from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QDockWidget, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMenu, QPushButton, QTreeView, QVBoxLayout, QWidget)
 
-from . import icons, theme
+from . import icons, system, theme
 from .grid_view import friendly_name
 from .model_store import is_norm, layer_of
 from .widgets import CHIP_ROLE, EDITED_ROLE, DockTitle, FlowLayout, TreeDelegate, text_label
@@ -94,7 +94,7 @@ class TensorPanel(QDockWidget):
         self.tree.selectionModel().currentChanged.connect(self._tree_current_changed)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search tensors  (Ctrl+F)")
+        self.search.setPlaceholderText(system.keys("Search tensors  (Ctrl+F)"))
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName("Search tensors")
         self.search.textChanged.connect(self._search)

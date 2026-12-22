@@ -16,7 +16,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-FOLDERS = {"HOME": "", "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data", "XDG_CACHE_HOME": "cache",
+FOLDERS = {"HOME": "", "USERPROFILE": "", "APPDATA": "roaming", "LOCALAPPDATA": "local",
+           "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data", "XDG_CACHE_HOME": "cache",
            "XDG_STATE_HOME": "state", "HF_HOME": "hf"}
 # Some libraries read these once, when they are imported; that must not find the real ones either.
 _import_home = tempfile.mkdtemp(prefix="weightpad-tests-")
@@ -35,6 +36,11 @@ os.environ["no_proxy"] = os.environ["NO_PROXY"] = "localhost,127.0.0.1,::1"
 import pytest
 import torch
 from huggingface_hub import constants as hf_constants
+
+
+# GitHub's tests run a second time there with the real thing, for these.
+real_fonts = pytest.mark.skipif(sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen",
+                                reason="without a screen, Windows gives Qt no fonts to measure")
 
 
 @pytest.fixture(autouse=True)

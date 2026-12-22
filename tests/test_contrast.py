@@ -24,7 +24,7 @@ def cell(p, tint=None, share=0.0, selected=False):
     c = QColor(p["surface"])
     if tint:
         c = over(c, tint, share * theme.HEATMAP_MAX_ALPHA, p)
-    return over(c, "selection", theme.SELECTION_ALPHA, p) if selected else c
+    return over(c, "marked", theme.SELECTION_ALPHA, p) if selected else c
 
 
 @pytest.mark.parametrize("name", THEMES)

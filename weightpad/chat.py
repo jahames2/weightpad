@@ -393,7 +393,7 @@ class ChatPanel(QWidget):
         lay.addWidget(self.instructions)
 
         self.panes = {
-            "edited": ChatColumn("Edited model", "accent", "Ask the model something to see what your edits do. "
+            "edited": ChatColumn("Edited model", "edited", "Ask the model something to see what your edits do. "
                                  "Type below, or start with one of these:", STARTERS),
             "original": ChatColumn("Original model", "original", self.ORIGINAL_HINT),
         }
@@ -1083,7 +1083,7 @@ class ChatPanel(QWidget):
         for b, name in ((self.settings_btn, "settings"), (self.export_btn, "save"), (self.new_btn, "plus")):
             b.setIcon(icons.icon(name))
             b.setIconSize(QSize(theme.icon_size(), theme.icon_size()))
-        self.send_btn.setIcon(icons.icon("send", "accent_text"))
+        self.send_btn.setIcon(icons.icon("send", "brand_text"))
         self.stop_btn.setIcon(icons.icon("stop"))
         for w in (self.settings_btn, self.send_btn, self.indicator, self.context_label):
             theme.repolish(w)

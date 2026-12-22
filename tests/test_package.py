@@ -110,16 +110,22 @@ def test_wheel_works_outside_the_project(tmp_path):
 
 
 # ------------------------------------------------- a computer that isn't ready
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="only Linux leaves these libraries to the user")
+
+
+@linux_only
 def test_no_problem_when_everything_is_there(monkeypatch):
     monkeypatch.setattr(start, "_loads", lambda lib: True)
     assert start.startup_problem({"DISPLAY": ":0"}) is None
     assert start.startup_problem({"QT_QPA_PLATFORM": "offscreen"}) is None
 
 
+@linux_only
 def test_no_desktop_session():
     assert "no desktop" in start.startup_problem({})
 
 
+@linux_only
 @pytest.mark.parametrize("tool, command", [
     ("apt-get", "sudo apt install libegl1 libgl1 libxcb-cursor0"),
     ("dnf", "sudo dnf install libglvnd-egl libglvnd-glx xcb-util-cursor"),
@@ -132,6 +138,7 @@ def test_missing_qt_libraries_name_the_packages(monkeypatch, tool, command):
     assert f"    {command}\n" in text and "libxcb-cursor.so.0" in text
 
 
+@linux_only
 @pytest.mark.skipif(not shutil.which("readelf"), reason="readelf isn't installed")
 def test_every_library_qt_asks_for_is_checked():
     """A new version of Qt may need another one, and without it people only see a crash."""
@@ -155,6 +162,7 @@ def test_every_library_qt_asks_for_is_checked():
             assert base.fullmatch(lib) or along.get(lib, lib) in {**start.ALWAYS, **start.X11}, (file.name, lib)
 
 
+@linux_only
 def test_unknown_distribution_still_gets_the_library_names(monkeypatch):
     monkeypatch.setattr(start, "_loads", lambda lib: lib != "libxcb-cursor.so.0")
     monkeypatch.setattr(start.shutil, "which", lambda name: None)
@@ -162,6 +170,7 @@ def test_unknown_distribution_still_gets_the_library_names(monkeypatch):
     assert "libxcb-cursor.so.0" in text and "package manager" in text
 
 
+@linux_only
 def test_x11_libraries_are_not_demanded_on_wayland(monkeypatch):
     monkeypatch.setattr(start, "_loads", lambda lib: "xcb" not in lib)
     assert start.startup_problem({"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}) is None
@@ -171,6 +180,7 @@ def test_x11_libraries_are_not_demanded_on_wayland(monkeypatch):
 
 def test_problem_is_printed_and_the_app_does_not_start(monkeypatch, capsys):
     monkeypatch.setattr(start, "startup_problem", lambda: "Something to install.")
+    monkeypatch.setattr(start, "tell_windows", lambda _text: None)  # a box that waits for a click
     monkeypatch.setattr(start.shutil, "which", lambda name: None)
     with pytest.raises(SystemExit) as ex:
         start.main()

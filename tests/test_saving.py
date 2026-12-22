@@ -212,12 +212,14 @@ def two_templates(chat_store, tmp_path):
 
 def test_model_with_extra_templates_can_be_saved_over(chat_store, two_templates, monkeypatch):
     synced, real = [], os.fsync
-    monkeypatch.setattr(saving.os, "fsync", lambda fd: (synced.append(os.readlink(f"/proc/self/fd/{fd}")), real(fd)))
+    if sys.platform == "linux":  # which file it is can't be asked elsewhere
+        monkeypatch.setattr(saving.os, "fsync",
+                            lambda fd: (synced.append(os.readlink(f"/proc/self/fd/{fd}")), real(fd)))
     assert replace_problem(two_templates, "folder") is None
     assert save_folder(chat_store, two_templates) is None  # None: the older copy could be deleted
     assert os.listdir(two_templates.parent) == ["mine"]
     assert (two_templates / "additional_chat_templates" / "tool_use.jinja").read_text() == "{{ tools }}"
-    assert any(name.endswith("tool_use.jinja") for name in synced)
+    assert sys.platform != "linux" or any(name.endswith("tool_use.jinja") for name in synced)
 
 
 @pytest.mark.parametrize("spoil", [
@@ -252,7 +254,7 @@ s = ModelStore()
 s.attach(build_chat_model(1), build_tokenizer(), "tiny")
 real, renames = Path.rename, []
 def die(*_):
-    os.kill(os.getpid(), signal.SIGKILL)
+    os.kill(os.getpid(), getattr(signal, 'SIGKILL', signal.SIGTERM))
 def rename(self, to):
     if renames:
         die()
@@ -270,7 +272,7 @@ def killed_save(target, moment):
     tests = Path(__file__).resolve().parent
     out = subprocess.run([sys.executable, "-c", KILLED, str(tests.parent), str(tests), str(target), moment],
                          capture_output=True, text=True)
-    assert out.returncode == -signal.SIGKILL, out.stderr[-2000:]
+    assert out.returncode in (-9, 15), out.stderr[-2000:]
 
 
 def test_unfinished_copy_of_a_killed_save_is_removed(chat_store, saved):
@@ -331,8 +333,28 @@ def test_copies_in_use_or_not_ours_are_left_alone(chat_store, saved):
     assert saving.recover(folder / "yours")
 
 
-def test_saving_works_without_locks(tmp_path, monkeypatch, store):
+@pytest.fixture
+def windows_locks(monkeypatch):
+    monkeypatch.setattr(saving, "fcntl", None)
+
+
+def test_windows_locks(windows_locks, tmp_path):
     """Windows has no fcntl."""
+    model, link = tmp_path / ".m.old", tmp_path / "link"
+    model.mkdir()
+    link.symlink_to(model)
+    with saving._claim(model) as mine, saving._claim(model) as other:
+        assert mine and not other
+    with saving._claim(model) as again, saving._claim(link) as a_link, saving._claim(tmp_path / "gone") as gone:
+        assert again and not a_link and not gone
+    assert sorted(os.listdir(tmp_path)) == [".m.old", "link"]
+
+
+def test_recovering_with_windows_locks(windows_locks, chat_store, saved):
+    test_copies_in_use_or_not_ours_are_left_alone(chat_store, saved)
+
+
+def test_saving_works_without_locks(tmp_path, monkeypatch, store):
     monkeypatch.setattr(saving, "fcntl", None)
     for _ in range(2):  # the second one replaces the first
         saving.save_folder(store, tmp_path / "m")

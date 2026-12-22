@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
 import gc
+import sys
 import weakref
 
 import pytest
@@ -323,6 +324,7 @@ def test_friendly_name(name, friendly):
     assert friendly_name(name) == friendly
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="measured with the fonts of Linux")
 def test_header_at_360_pixels(make_panel, store):
     n = add_tensor(store, torch.randn(4864, 896), "model.layers.23.self_attn.o_proj.weight")
     p = make_panel(store, 360)
@@ -336,6 +338,7 @@ def test_header_at_360_pixels(make_panel, store):
     assert p.legend.isVisible()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="measured with the fonts of Linux")
 def test_no_stray_legend_without_a_tensor(make_panel, store, names):
     p = make_panel(store)
     p.show_tensor(None)

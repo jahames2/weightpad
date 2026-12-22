@@ -31,8 +31,8 @@ try:
 except ImportError:  # Windows: WeightPad itself must still start
     fcntl = None
 
-from .agent_bridge import (HELLO, LOCK_NAME, MAX_REPLY, MAX_REQUEST, PROTOCOL, SECRET_NAME, SOCKET_NAME, UnsafeFolder,
-                           check_private, encode, runtime_dir, same_user)
+from .agent_bridge import (HELLO, LOCK_NAME, MAX_REPLY, MAX_REQUEST, NOT_HERE, PROTOCOL, SECRET_NAME, SOCKET_NAME,
+                           UnsafeFolder, check_private, encode, runtime_dir, same_user)
 from .agent_permissions import Changes, Cooldown, Permissions, clean_name, file_text
 from .agent_tools import TOOLS, Ask, Background, ToolError, Wait, Work, busy_text, input_problem
 from .edits import EditError
@@ -461,7 +461,7 @@ class AgentServer(QObject):
         """Let agents connect. False, with `problem` set, if that isn't possible."""
         if self.listening:
             return True
-        self.problem = "" if fcntl else "Agents can only connect on Linux and macOS."
+        self.problem = "" if fcntl else NOT_HERE
         if self.problem:
             self.state_changed.emit()
             return False
@@ -523,7 +523,7 @@ class AgentServer(QObject):
         self.secret = secrets.token_hex(32)
         fd = os.open(self._folder / SECRET_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
                      0o600)
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="ascii") as f:
             f.write(self.secret)
         server = QLocalServer(self)
         server.setSocketOptions(QLocalServer.UserAccessOption)

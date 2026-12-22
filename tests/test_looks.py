@@ -4,11 +4,12 @@
 import math
 
 import pytest
+from conftest import real_fonts
 
 pytest.importorskip("pytestqt")
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 
-from weightpad import theme
+from weightpad import system, theme
 
 from test_main_window import isolated_settings, large_text, load_tiny  # noqa: F401  (fixtures)
 
@@ -41,7 +42,7 @@ def test_comparing_gets_room_and_gives_it_back(make_window, qapp):
     before = w.split.sizes()
     w.a_compare.setChecked(True)
     qapp.processEvents()
-    assert min(columns(w)) >= 250 and w.center.width() >= w.center.minimumWidth()
+    assert min(columns(w)) >= theme.chars(25) and w.center.width() >= w.center.minimumWidth()
     w._save_ui()
     w.a_compare.setChecked(False)
     qapp.processEvents()
@@ -67,13 +68,16 @@ def test_replies_are_below_each_other_where_two_columns_would_be_too_narrow(make
     load_tiny(w)
     w.a_compare.setChecked(True)
     qapp.processEvents()
-    assert w.chat.split.orientation() == Qt.Vertical and min(columns(w)) >= 280
+    room = w.chat.width() >= 2 * theme.chars(22) + 24  # so with Windows' smaller letters, and not on Linux
+    assert w.chat.split.orientation() == (Qt.Horizontal if room else Qt.Vertical)
+    assert min(columns(w)) >= theme.chars(20)
     w.resize(1920, 1080)
     qapp.processEvents()
     assert w.chat.split.orientation() == Qt.Horizontal
 
 
 @pytest.mark.parametrize("width", [900, 1280])
+@real_fonts
 def test_every_tab_stays_in_sight(large_text, make_window, qapp, width):
     w = make_window(width, 700)
     bar = w.center.tabBar()
@@ -92,7 +96,7 @@ def test_the_welcome_card_does_not_scroll_when_there_is_room(make_window, qapp):
     f.setPointSizeF(10)
     qapp.setFont(f)
     try:
-        QSettings("weightpad", "weightpad").setValue("ui/welcome_done", True)
+        system.settings().setValue("ui/welcome_done", True)
         w = make_window()
         w.grab()  # lays out the hidden card too, at a size that is too small for it
         w.a_welcome.trigger()
@@ -139,6 +143,7 @@ def test_a_model_on_its_way_is_not_called_no_model(make_window, qapp):
     assert w.tensors.tree.isVisible() and not w.tensors.empty_note.isVisible()
 
 
+@real_fonts
 def test_icons_grow_with_the_text(large_text, make_window):
     w = make_window()
     assert w.chat.settings_btn.iconSize().height() == theme.icon_size() > 16

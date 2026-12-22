@@ -301,13 +301,23 @@ class WelcomeOverlay(MessageCard):
     """First-run guide."""
 
     WIDTH = 74
+    break_requested = Signal()  # sent before `closed`
 
     def __init__(self, parent):
         super().__init__(parent, "Welcome to WeightPad")
-        self.body.addWidget(text_label("Welcome to WeightPad", "heading"))
-        self.body.addWidget(text_label(
-            "A language model is a huge pile of numbers. Here you can look at them, change them, and see how the "
-            "model's answers change. The original model files are never changed.", "muted"))
+        head = QHBoxLayout()
+        head.setSpacing(16)
+        logo = QLabel()
+        logo.setPixmap(icons.app_icon().pixmap(QSize(56, 56)))
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        words.addWidget(text_label("Change an AI's mind,\none number at a time", "heading"))
+        words.addWidget(text_label(
+            "An AI model is a huge pile of numbers. Here you can look at them, change them, and see how the "
+            "answers change. The model's own files are never changed.", "muted"))
+        head.addWidget(logo, 0, Qt.AlignTop)
+        head.addLayout(words, 1)
+        self.body.addLayout(head)
         self.body.addSpacing(4)
         self.step_icons = []
         for i, (ic, title, text) in enumerate(WELCOME_STEPS, 1):
@@ -322,17 +332,30 @@ class WelcomeOverlay(MessageCard):
             row.addWidget(tile, 0, Qt.AlignTop)
             row.addLayout(words, 1)
             self.body.addLayout(row)
+        self.needs = text_label("", "muted")
+        self.footer.addWidget(self.needs)
         btns = QHBoxLayout()
         btns.setSpacing(12)
-        btns.addWidget(text_label("Find this again under Help → Welcome tour.", "muted"), 1)
-        self.ok_btn = QPushButton("Got it")
-        self.ok_btn.setProperty("role", "primary")
+        self.break_btn = QPushButton("Break your first AI")
+        self.break_btn.setProperty("role", "primary")
+        self.break_btn.clicked.connect(self._break)
+        self.ok_btn = QPushButton("I'll look around myself")
         self.ok_btn.clicked.connect(self.close_overlay)
+        btns.addWidget(self.break_btn)
         btns.addWidget(self.ok_btn)
+        btns.addStretch(1)
         self.footer.addLayout(btns)
-        self.stops = [self.ok_btn]
+        self.stops = [self.break_btn, self.ok_btn]
         theme.bus.changed.connect(self._retheme)
         self._retheme()
+
+    def _break(self):
+        self.break_requested.emit()
+        self.close_overlay()
+
+    def tell_needs(self, text: str):
+        self.needs.setText(f"See it for yourself: scramble some of a small AI's numbers, watch its answer change, and repair it. "
+                           f"{text} Both can be found again in the Help menu.")
 
     def _retheme(self, *_):
         for lbl, ic in self.step_icons:

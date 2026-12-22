@@ -4,6 +4,7 @@
 import math
 
 import pytest
+from conftest import real_fonts
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from test_scoring import tiny
@@ -483,6 +484,7 @@ def test_saving_a_report(make, edited, qtbot, tmp_path, choose, monkeypatch):
     assert "Couldn't save" in view.report_card.status.text()
 
 
+@real_fonts
 def test_theme_and_big_text(view, qtbot):
     page = quick(view)
     run(qtbot, page)

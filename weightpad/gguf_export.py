@@ -22,6 +22,7 @@ import numpy as np
 import torch
 
 from . import models as _models
+from . import system
 from .edits import is_int
 from .prompting import LIMITS, suggested_sampling
 from .saving import SaveError, appeared, partial_file, replace_problem
@@ -78,7 +79,7 @@ def unsupported_reason(store) -> str | None:
 
     if find_spec("gguf") is None:
         return ("Saving as .gguf needs the “gguf” package, which isn't installed. Restart WeightPad with "
-                "run.sh to install it, or run: pip install gguf")
+                f"{system.STARTER} to install it, or run: pip install gguf")
     cfg = _cfg(store)
     if cfg.model_type not in ARCHS:
         return (f"Saving as .gguf works for Llama- and Qwen2-style models; this one is “{cfg.model_type}”. "
@@ -275,15 +276,17 @@ def export_gguf(store, path: str | os.PathLike, full_precision: bool = False, na
                 arr = _halve(arr)
             w.add_tensor(new, arr)
         with partial_file(path) as tmp_file:
-            w.write_header_to_file(tmp_file)
-            w.write_kv_data_to_file()
-            w.write_tensors_to_file()
-            w.close()
+            try:
+                w.write_header_to_file(tmp_file)
+                w.write_kv_data_to_file()
+                w.write_tensors_to_file()
+            finally:
+                w.close()  # also after a failure: Windows can't remove a file that is still open
             with open(tmp_file, "rb+") as f:
                 os.fsync(f.fileno())
             if not replace and os.path.lexists(path):
                 raise SaveError(appeared(path))
-            os.replace(tmp_file, path)
+            system.replace(tmp_file, path)
         return path
     finally:
         if w is not None:

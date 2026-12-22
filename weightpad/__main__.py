@@ -48,6 +48,10 @@ def _loads(library: str) -> bool:
 
 def startup_problem(env=os.environ) -> str | None:
     """Why the window can't open on this computer and what to do about it, or None if it can."""
+    if sys.platform == "win32" and not _loads("msvcp140.dll"):
+        return ("WeightPad needs a free package from Microsoft that most programs share: the “Visual C++ "
+                "Redistributable”. Install it from this address, then start WeightPad again:\n\n"
+                f"https://aka.ms/vs/17/release/vc_redist.{'arm64' if 'ARM' in sys.version else 'x64'}.exe")
     if not sys.platform.startswith("linux"):
         return None
     platform = env.get("QT_QPA_PLATFORM", "")
@@ -72,20 +76,33 @@ def startup_problem(env=os.environ) -> str | None:
     return "\n".join(lines)
 
 
+def tell_windows(problem: str) -> None:
+    ctypes.windll.user32.MessageBoxW(None, problem, "WeightPad can't start", 0x10)
+
+
 def main():
     if sys.argv[1:2] == ["mcp"]:  # no window, so none of the checks below
         from .agent_bridge import main as bridge
 
         sys.exit(bridge())
+    from .system import before_start
+
+    before_start()
     problem = startup_problem()
     if problem:
         print(problem, file=sys.stderr)
         # started from the app menu, nobody sees the terminal output
-        if not sys.stderr.isatty() and shutil.which("notify-send"):
+        if sys.platform == "win32":
+            tell_windows(problem)
+        elif not sys.stderr.isatty() and shutil.which("notify-send"):
             subprocess.run(["notify-send", "--app-name=WeightPad", "WeightPad can't start", problem], check=False)
         sys.exit(1)
-    from .main import main as run
-
+    try:
+        from .main import main as run
+    except Exception as ex:
+        if sys.platform == "win32":  # there is no terminal to read it in
+            tell_windows(f"One of its parts couldn't be loaded. Opening WeightPad.bat again may repair it.\n\n{ex}")
+        raise
     run()
 
 

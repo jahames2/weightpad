@@ -84,7 +84,6 @@ class FirstBreak(QObject):
         self.win = win
         self.card = ResultCard(win.center)
         self._stage = ""  # "", "breaking" or "repairing": what the answer that is being written will show
-        self._before = None  # the newest question before ours: still the newest if ours was stopped
         self._edits = None  # the preset's, to notice when someone changes them
         self._wait = QTimer(self, singleShot=True, interval=200, timeout=self.start)
         win.chat.busy_changed.connect(self._answered)
@@ -139,7 +138,6 @@ class FirstBreak(QObject):
         """Ask both models, with settings of our own for this one question."""
         chat = self.win.chat
         chat.cancel_edit()  # or the question would replace an earlier message and all that came after it
-        self._before = chat.turns[-1] if chat.turns else None
         before = chat.settings()
         chat.apply_settings(SETTINGS)
         chat.compare.setChecked(True)
@@ -162,12 +160,10 @@ class FirstBreak(QObject):
         stage, self._stage = self._stage, ""
         self.win.toast.hide()  # “Loaded preset…” would lie on top of the card, which says the same
         chat = self.win.chat
-        if not chat.turns or chat.turns[-1] is self._before:
-            return  # stopped before there was an answer
-        last = [chat.histories[side][-1] for side in ("edited", "original")]
-        if any(m["role"] != "assistant" for m in last):
+        if not chat.complete:
             return  # stopped, or it failed; the chat says so
-        same = last[0]["content"].strip() == last[1]["content"].strip()
+        edited, original = (chat.histories[side][-1]["content"].strip() for side in ("edited", "original"))
+        same = edited == original
         what = EXAMPLES.get(self.win.store.model_id, ("", ""))[1]
         if stage == "breaking" and same:
             self.card.tell("It took that well", f"{what} And still both models gave the same answer. Ask something "

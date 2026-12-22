@@ -75,6 +75,12 @@ words differ. You can set the instructions, the temperature and other reply sett
 
 ![The edited and the original model answering the same question side by side](docs/screenshots/chat-compare.png)
 
+**See how sure it was.** Press **How sure** in the chat, and each word is shaded: the stronger the orange, the less
+sure the AI was. Point at a word to see what it nearly said. This shows damage that the text hides. Below, both
+replies are the same word for word, but the edited model on the left was only 32% sure of "Paris".
+
+<img src="docs/screenshots/how-sure.png" width="575" alt="Two identical replies. The edited model's words have much stronger shades, and a note on “Paris” says 32% sure.">
+
 **See the whole model.** The middle of the window has five tabs:
 
 | Tab | What it shows |
@@ -92,6 +98,12 @@ the model starts to struggle. *Which layers matter most?* skips each layer in tu
 test*, you guess which reply came from your edited model. You can save the results as a report.
 
 ![The Experiments tab with the results of a test](docs/screenshots/experiments.png)
+
+**Watch the answer form.** A model works in layers, one after the other. This experiment shows what each layer would
+have said next, the original beside your edited model, and where the two first part ways. Here, a single number out of
+494 million was set to 0. The two models split at layer 3, and "Paris" never appears in the edited one.
+
+<img src="docs/screenshots/answer-form.png" width="420" alt="A ladder of 24 layers after “The capital of France is”. The original ends at “Paris”, the edited model at “to”.">
 
 **Keep what you made.**
 
@@ -164,7 +176,8 @@ Good to know:
   the folder.
 - **Saving as `.gguf`** works for Llama- and Qwen2-style models, including all the recommended ones.
   Other models can be saved as a folder. Files are saved in 16 bits, or in 32 bits if you ask for it.
-- **Switching off heads and neurons** needs a Llama- or Qwen2-style model. The layer test works with
+- **Switching off heads and neurons** needs a Llama- or Qwen2-style model. The layer test and
+  *Watch the answer form* work with
   Llama, Qwen, Mistral, Phi-3 and SmolLM models.
 - **A model's licence** also applies to your edited copy. Check it before you share one.
 

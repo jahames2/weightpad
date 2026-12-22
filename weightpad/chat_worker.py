@@ -282,6 +282,8 @@ class GenWorker(QThread):
                                                    lambda done, of: self.reading.emit(pane, done, of))
             except Stopped:
                 return None
+            if self.stop_flag.is_set():  # there was nothing left to read, so read() didn't look
+                return None
             if cache is not None:
                 kw["cache"] = cache
             torch.manual_seed(s["seed"])

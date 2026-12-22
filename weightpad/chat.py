@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLab
                                QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from . import icons, theme
-from .chat_bubbles import MessageBubble, compare_replies, render_markdown, small_font  # noqa: F401 - part of the API
+from .chat_bubbles import (MessageBubble, compare_replies, render_markdown, small_font,  # noqa: F401 - part of the API
+                           unsure_color)
 from .chat_settings import DEFAULT_INSTRUCTIONS, InstructionsField, SettingsCard
 from .chat_worker import GenWorker, KeptPrompts
 from .experiment_page import fingerprint
@@ -367,12 +368,17 @@ class ChatPanel(QWidget):
         top.addSpacing(8)
         self.mark_differences = QCheckBox(self.MARK)
         self.mark_differences.setAccessibleName(self.MARK)
-        self.mark_differences.setToolTip("Highlight the words that aren't the same in both replies")
+        self.mark_differences.setToolTip(self.MARK_TIP)
         self.mark_differences.setChecked(True)
         self.mark_differences.toggled.connect(self._show_differences)
         self.mark_differences.hide()
         top.addWidget(self.mark_differences)
         top.addStretch()
+        self.sure_btn = QPushButton("How sure")
+        self.sure_btn.setCheckable(True)
+        self.sure_btn.setToolTip("Shade each word by how sure the AI was, and point at one to see what it nearly said.\n"
+                                 "The percentages are the model's own, before Settings such as temperature.")
+        self.sure_btn.toggled.connect(self._toggle_sure)
         self.settings_btn = QPushButton("Settings")
         self.settings_btn.setCheckable(True)
         self.settings_btn.toggled.connect(self._toggle_settings)
@@ -380,14 +386,20 @@ class ChatPanel(QWidget):
         self.export_btn.clicked.connect(self.export_chat)
         self.new_btn = QPushButton("New chat")
         self.new_btn.clicked.connect(self.clear)
-        for b, name in ((self.settings_btn, "Reply settings"), (self.export_btn, "Save this chat"),
-                        (self.new_btn, "New chat")):
+        for b, name in ((self.sure_btn, "Show how sure the AI was"), (self.settings_btn, "Reply settings"),
+                        (self.export_btn, "Save this chat"), (self.new_btn, "New chat")):
             b.setProperty("role", "flat")
             b.setAccessibleName(name)
             b.full_text = f" {b.text()}"  # Qt puts the icon very close to the words
             b.setMinimumHeight(28)
             top.addWidget(b)
         lay.addLayout(top)
+
+        self.sure_legend = QLabel()
+        self.sure_legend.setWordWrap(True)
+        self.sure_legend.setProperty("role", "muted")
+        self.sure_legend.hide()
+        lay.addWidget(self.sure_legend)
 
         self.instructions = InstructionsField()
         lay.addWidget(self.instructions)
@@ -483,6 +495,7 @@ class ChatPanel(QWidget):
         self.refresh_state()
 
     MARK = "Mark differences"
+    MARK_TIP = "Highlight the words that aren't the same in both replies"
     ORIGINAL_HINT = "The untouched model's replies appear here."
 
     # --- settings
@@ -625,7 +638,7 @@ class ChatPanel(QWidget):
             b.setMinimumSize(width, self.input.height_for(1))  # as tall as the box beside it
         margins = self.layout().contentsMargins()
         room = self.width() - margins.left() - margins.right()
-        buttons = (self.settings_btn, self.export_btn, self.new_btn)
+        buttons = (self.sure_btn, self.settings_btn, self.export_btn, self.new_btn)
         comparing = self.compare.isChecked()
         for words, title, name in ((True, True, self.MARK), (False, True, self.MARK), (False, False, self.MARK),
                                    (False, False, "Differences")):
@@ -636,6 +649,22 @@ class ChatPanel(QWidget):
             left = [w for w in (self.title, self.mark_differences) if not w.isHidden()]
             if sum(w.sizeHint().width() + 4 for w in (*left, *buttons)) + 12 <= room:
                 break
+
+    # --- how sure the model was
+    def _toggle_sure(self, on):
+        self.sure_legend.setVisible(on)
+        self.mark_differences.setEnabled(not on)
+        self.mark_differences.setToolTip("Switch off “How sure” to see these marks" if on else self.MARK_TIP)
+        for col in self.panes.values():
+            for bubble in col.bubbles():
+                bubble.set_shaded(on)
+
+    def _draw_legend(self):
+        """The shades and what they mean, in the colours of the theme."""
+        shades = " ".join(f'<span style="color:{theme.hex_("text")}; background-color:{unsure_color(chance)};">'
+                          f'&nbsp;{words}&nbsp;</span>'
+                          for chance, words in ((1, "certain"), (0.7, "fairly sure"), (0.2, "unsure"), (0, "a guess")))
+        self.sure_legend.setText(f"{shades}&nbsp; Point at a word to see what the AI nearly said.")
 
     # --- compare
     def _toggle_compare(self, on):
@@ -772,6 +801,8 @@ class ChatPanel(QWidget):
             self.histories[pane][0]["content"] = old.instructions[pane]
             self.histories[pane] += old.messages[pane]
             col.put_back(old.bubbles[pane])
+            for bubble in old.bubbles[pane]:  # it may have been switched on or off meanwhile
+                bubble.set_shaded(self.sure_btn.isChecked())
             col.set_left_out(old.left_out[pane])
             col.scroll_to_bottom()
 
@@ -858,6 +889,7 @@ class ChatPanel(QWidget):
         ai = MessageBubble("ai", "AI")
         ai.difference = None
         ai.set_waiting(True)
+        ai.set_shaded(self.sure_btn.isChecked())
         ai.regenerate_requested.connect(self.regenerate)
         self.panes[pane].add_message(user, align_right=True)
         self.panes[pane].add_message(ai)
@@ -900,6 +932,7 @@ class ChatPanel(QWidget):
         if bubble:
             bubble.set_waiting(False)
             bubble.set_text(out)
+            bubble.set_words(info.words if info else [])
             if not out.strip():
                 bubble.set_note("The model replied with nothing.")
             else:
@@ -1080,7 +1113,9 @@ class ChatPanel(QWidget):
             col.restyle()
         self.instructions.restyle()
         self.settings_card.restyle()
-        for b, name in ((self.settings_btn, "settings"), (self.export_btn, "save"), (self.new_btn, "plus")):
+        self._draw_legend()
+        for b, name in ((self.sure_btn, "gauge"), (self.settings_btn, "settings"),
+                        (self.export_btn, "save"), (self.new_btn, "plus")):
             b.setIcon(icons.icon(name))
             b.setIconSize(QSize(theme.icon_size(), theme.icon_size()))
         self.send_btn.setIcon(icons.icon("send", "brand_text"))

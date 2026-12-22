@@ -323,6 +323,7 @@ QPushButton[role="chip"]:checked {{ background: {p['selection']}; border-color: 
 QPushButton[role="chip"]:focus {{ border: 2px solid {p['accent']}; padding: 1px 9px; }}
 QPushButton[role="flat"] {{ background: transparent; border: 1px solid transparent; color: {p['muted']}; padding: 1px 5px; }}
 QPushButton[role="flat"]:hover {{ color: {p['text']}; }}
+QPushButton[role="flat"]:checked {{ color: {p['text']}; background: {p['selection']}; }}
 QPushButton[role="flat"]:focus {{ border-color: {p['accent']}; }}
 QPushButton::menu-indicator {{ image: {ic['down']}; width: 10px; height: 10px; subcontrol-origin: padding;
     subcontrol-position: center right; right: 6px; }}

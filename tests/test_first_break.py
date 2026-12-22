@@ -196,3 +196,34 @@ def test_says_what_it_downloads(make_window, tiny_example, monkeypatch):  # noqa
     w = make_window()
     monkeypatch.setattr(w.models, "available", lambda _m: False)
     assert "downloads Tiny" in w.first_break.what_it_needs()
+
+
+@pytest.mark.parametrize("side", ["edited", "original"])
+def test_stopping_an_answer_that_has_begun_shows_no_card(  # noqa: F811
+        make_window, qtbot, tiny_example, monkeypatch, side):  # noqa: F811
+    """The older answer to the same question must not be taken for the one that is missing or cut short."""
+    monkeypatch.setitem(first_break.SETTINGS, "max_tokens", 400)
+    monkeypatch.setitem(first_break.SETTINGS, "temperature", 1.0)  # the tiny model's favourite words are invisible
+    w = make_window()
+    open_and_wait(w, qtbot, tiny_example)
+    w.chat.compare.setChecked(True)
+    w.chat.apply_settings({"max_tokens": 4})
+    say(w, qtbot, first_break.QUESTION)
+
+    def stop(pane, _text):
+        if pane == side and w.chat._ai_bubbles[side].text().strip():
+            w.chat.stop()
+
+    start = w.chat._start
+
+    def start_and_listen(*args):
+        started = start(*args)
+        w.chat.worker.token.connect(stop)
+        return started
+
+    monkeypatch.setattr(w.chat, "_start", start_and_listen)
+    w.a_break.trigger()
+    qtbot.waitUntil(w.chat.busy, timeout=30000)
+    qtbot.waitUntil(lambda: not w.chat.busy(), timeout=30000)
+    assert w.chat.turns[-1].text == first_break.QUESTION and len(w.chat.turns) == 2  # what there was of it stays
+    assert not w.first_break.card.isVisible()

@@ -322,7 +322,7 @@ def test_experiments_and_the_report_have_commands(window, monkeypatch):
     load_tiny(window)
     asked = []
     monkeypatch.setattr(window.experiments, "save_report", lambda: asked.append(1))
-    for key in ("sweep", "layers", "lens", "blind"):
+    for key in ("health", "sweep", "layers", "lens", "blind"):
         window.commands[f"experiment_{key}"].action.trigger()
         assert window.experiments.stack.currentWidget() is window.experiments.pages[key]
     window.a_report.trigger()

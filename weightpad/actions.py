@@ -206,8 +206,10 @@ def build_actions(win):
             ("map", win.map, "Show the model map", "map", "The whole model at a glance"),
             ("experiments", win.experiments, "Show experiments", "target", "Find out what the model can take")), 1)]
     win.experiment_actions = [
-        A(f"experiment_{key}", text, lambda _=False, k=key: win.open_experiment(k), icon, None, tip, loaded)
+        A(f"experiment_{key}", text, lambda _=False, k=key: win.open_experiment(k), icon, None, tip,
+          None if key == "health" else loaded)  # that one can also look at a model that isn't open
         for key, text, icon, tip in (
+            ("health", "Model health check", "health", "Look for broken numbers, and see how much training changed"),
             ("sweep", "How much can it take?", "chart", "Make one change stronger until the model struggles"),
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),

@@ -13,8 +13,8 @@ from dataclasses import asdict, dataclass, field
 import torch
 
 from .diff import Cancelled, check_cancel
-from .scoring import (AnalysisError, Score, confusion_change, encode_passages, is_plain, passage_seconds, perplexity, rise,
-                      score_texts, using)
+from .scoring import (MEND, AnalysisError, Score, confusion_change, encode_passages, is_plain, passage_seconds,
+                      perplexity, rise, score_texts, using)
 
 
 @dataclass
@@ -77,7 +77,7 @@ def layer_importance(store, lease=None, texts: list[str] | None = None, progress
             result.baseline = measure("The whole model")
             if result.baseline.broken:
                 raise AnalysisError("The model's numbers are already broken (NaN or infinity), so its layers can't "
-                                    "be compared. Undo the edit that broke it, then try again.")
+                                    f"be compared. {MEND}")
             for i, layer in enumerate(layers):
                 done += each
                 check_cancel(cancel)

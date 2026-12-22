@@ -155,8 +155,8 @@ class ReplyInfo:
         return (self.prompt + self.tokens) / self.limit if self.limit else None
 
 
-def explain_error(ex: Exception) -> str:
-    """What went wrong and what to do about it, in plain words."""
+def explain_error(ex: Exception, edited: bool = True) -> str:
+    """What went wrong and what to do about it, in plain words. `edited`: the numbers aren't the original ones."""
     text = str(ex)
     if isinstance(ex, PromptTooLong):
         return text
@@ -165,6 +165,9 @@ def explain_error(ex: Exception) -> str:
     if isinstance(ex, MemoryError) or "allocate memory" in text or "out of memory" in text:
         return ("There isn't enough free memory for this reply. Close other programs, or start a new chat, and try "
                 "again.")
+    if "probability tensor" in text and not edited:
+        return ("This model's own numbers are broken or far too large, so it can't work out a next word. Your edits "
+                "didn't cause this. Choose Tools → Model health check to see what is wrong with it.")
     if "probability tensor" in text:
         return ("The edited numbers are so extreme that the model can no longer work out a next word. Undo the last "
                 "edit, or make it weaker, and try again.")
@@ -297,11 +300,13 @@ class GenWorker(QThread):
             messages += [{"role": "assistant", "content": out}, {"role": "user", "content": text}]
 
     def run(self):
+        edited = any(self.store.is_changed(name) for name in self.store.edited_names())
         try:
             self._answer("edited", self.settings)
             if self.compare and not self.stop_flag.is_set():
+                edited = False
                 with self.store.original_weights(self.lease):
                     self._answer("original", self.original_settings, self.queue)
         except Exception as ex:  # noqa: BLE001 - shown to the user
-            self.failed.emit(explain_error(ex))
+            self.failed.emit(explain_error(ex, edited))
         self.finished_all.emit()

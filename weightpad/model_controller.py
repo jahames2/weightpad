@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
-from . import gguf_export, memory, models, saving
+from . import gguf_export, health, memory, models, saving
 from .actions import try_later
 from .help_dialogs import give_room
 from .jobs import Job
@@ -62,6 +62,7 @@ class ModelController(QObject):
         self.win, self.store = win, store
         self.loader: Job | None = None    # the running load, if any
         self.exporter: Job | None = None  # the running save, if any
+        self.broken = ""  # what is wrong with the numbers the open model came with
         self.models_dialog = None
         self.quiet_save = False  # tests and scripts: no "Model saved" dialog
         self._recent = RecentList(win.settings, "recent/models")
@@ -185,6 +186,7 @@ class ModelController(QObject):
             self._unload()  # not enough room for both: free the old model first
 
         explained = []  # a LoadError is already a plain sentence
+        broken = []     # tables whose numbers were NaN or infinity before anyone touched them
 
         def work(job):
             """Loads into a fresh store, so a cancelled load never touches the model in use."""
@@ -195,10 +197,11 @@ class ModelController(QObject):
                 explained.append(str(ex))
                 raise
             job.check()
+            broken.extend(health.broken_tables(s, job.check))
             return s
 
         job = Job(self.store, "load", "A model is being opened", work)
-        job.done.connect(lambda s: self._loaded(job, model_id, s, then))
+        job.done.connect(lambda s: self._loaded(job, model_id, s, then, broken))
         job.failed.connect(lambda err, tb: self._load_failed(
             job, model_id, explained[0] if explained else models.friendly_error(err, model_id), err, tb))
         job.stopped.connect(self._load_stopped)
@@ -227,6 +230,7 @@ class ModelController(QObject):
 
     def _unload(self):
         self.store.unload()
+        self.broken = ""
         self.win.chat.clear()
         self.win.edits.forget()
         self.win.tensors.clear()
@@ -265,7 +269,7 @@ class ModelController(QObject):
         self.win.model_changed()
         self.win.show_error("Couldn't open model", self._with_note(why, model_id), f"{err}\n\n{tb}")
 
-    def _loaded(self, job, model_id, new_store, then):
+    def _loaded(self, job, model_id, new_store, then, broken=()):
         if job.cancelled:  # Cancel was pressed as the last step finished
             self._load_stopped()
             return
@@ -282,11 +286,29 @@ class ModelController(QObject):
         self.win.tensors.fill()
         self.win.chat.clear()
         self.win.model_changed()
-        self._say("Model loaded — say hi in the chat, or open a tensor", "success")
+        if broken:
+            self.broken = health.damage(broken, len(self.store.params), self.store.total_numbers())
+            self._say("Model loaded, but some of its numbers are broken", "warning")
+            # later, because whoever asked for the model shouldn't have to wait until the window is closed
+            QTimer.singleShot(0, lambda: self._tell_broken(new_store.model))
+        else:
+            self._say("Model loaded — say hi in the chat, or open a tensor", "success")
         if then:
             then()  # a preset: it looks after the edits from last time itself, so they don't come back to be replaced
         else:
             self.win.edits.restore_session()
+
+    def _tell_broken(self, model):
+        """A model can hold NaN from the start and still open. Unexplained, that would look like WeightPad's fault."""
+        if self.store.model is not model or self.win.closing:
+            return
+        name = self.display_name(self.store.model_id)
+        text = (f"“{name}” is open, but it came with broken numbers. {self.broken}\n\nNothing you did caused this. "
+                "Such a model often writes nonsense or nothing at all. If its download may have gone wrong, remove it "
+                "and download it again. Otherwise it was published or saved like this, and you need another copy or "
+                "another model.")
+        if self.win.show_problem("This model is broken", text, "Show the health check") and self.store.model is model:
+            self.win.check_health()
 
     # ------------------------------------------------------------------ export
     def _numbers_wrong(self) -> bool:

@@ -18,7 +18,7 @@ from .diff import Cancelled, check_cancel
 from .edits import CELL_MODES, WHOLE_OPS, check_edit, clamp_ranges
 from .model_store import SPARE_MEMORY
 from .prompting import encode_messages, model_sampling
-from .scoring import (AnalysisError, Score, confusion_change, encode_passages, passage_seconds, perplexity, rise,
+from .scoring import (MEND, AnalysisError, Score, confusion_change, encode_passages, passage_seconds, perplexity, rise,
                       score_texts, text_hash, using)
 
 DEFAULT_VALUES = {
@@ -137,7 +137,7 @@ def sweep(store, edit: dict, values: list[float] | None = None, lease=None, text
                 result.baseline = measure(neutral, "Without this edit")
                 if result.baseline.score.broken:
                     raise AnalysisError("The model's numbers are already broken (NaN or infinity), so there is nothing "
-                                        "to compare with. Undo the edit that broke it, then try again.")
+                                        f"to compare with. {MEND}")
                 if not originals:
                     result.original_replies = list(result.baseline.replies)
                 done += steps_each

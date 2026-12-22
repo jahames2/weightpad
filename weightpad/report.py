@@ -6,7 +6,7 @@
 
     changes   list of TensorDiff, from diff.diff_all(); measured here if it is missing
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
-    lens      LensResult
+    lens      LensResult               health    HealthResult
     stale     names of the results that were measured before the latest edits
 
 `chat` is {"edited": [messages], "original": [messages]}. The file needs nothing else: pictures are inside it, and
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, lens, sweep, system, theme
+from . import __version__, health, lens, sweep, system, theme
 from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
@@ -33,6 +33,7 @@ from .diff import diff_all
 from .edits import describe
 from .experiment_page import CONFUSION, score_text
 from .grid_view import friendly_name
+from .health_view import fill_health_chart, table_text
 from .layers_view import fill_layers_chart
 from .preset_io import write_atomic
 from .scoring import confusion_change
@@ -101,7 +102,8 @@ def _content(store, results: dict, chat) -> list[tuple]:
                         (_percent(touched, total), "of all numbers changed")])]
     out += _edits(store.edits) + _changes(changed)
     stale = results.get("stale", ())
-    for key, write in (("sweep", _sweep), ("layers", _layers), ("lens", _lens), ("blind", _blind)):
+    for key, write in (("health", _health), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
+                       ("blind", _blind)):
         if results.get(key) is not None:
             out += write(results[key], [("note", STALE)] if key in stale else [])
     if chat:
@@ -139,6 +141,29 @@ def _changes(changed: list) -> list[tuple]:
     if len(changed) > MOST_ROWS:
         out.append(("text", f"And {len(changed) - MOST_ROWS:,} more tensors with smaller shares."))
     return out
+
+
+def _health(result, notes) -> list[tuple]:
+    compared = f", compared with {result.base}" if result.base else ""
+    out = [("heading", "Model health check"), *notes, ("text", f"Checked: {result.subject}{compared}"),
+           ("text", health.finding(result))]
+    if health.advice(result):
+        out.append(("text", health.advice(result)))
+    found = result.broken or result.blank
+    if found:
+        out.append(("table", ("Part", "Tensor", "What is wrong"),
+                    [(friendly_name(t.name), t.name, table_text(t)) for t in found[:MOST_ROWS]]))
+        if len(found) > MOST_ROWS:
+            out.append(("text", f"And {len(found) - MOST_ROWS:,} more tensors like these."))
+    known = [c for c in result.layers if c.share is not None]
+    if any(c.share for c in known):
+        chart = BarChart("How much the training changed each layer")
+        fill_health_chart(chart, result)
+        out += [("chart", chart, health.layers_text(result) or "How much the training changed each layer"),
+                ("table", ("Layer", "Change", "Numbers that differ"),
+                 [(f"{c.layer}", "broken" if c.share is None else health.percent(c.share),
+                   _percent(c.changed, c.count)) for c in result.layers])]
+    return out + [("small", text) for text in health.notes(result)]
 
 
 def _sweep(result, notes) -> list[tuple]:

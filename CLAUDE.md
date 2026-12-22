@@ -15,7 +15,7 @@ are"), the style and the full test instructions. Read only the files the task ne
 ## How it is built
 
 - The engine has no Qt: `model_store`, `edits`, `history`, `diff`, `stats`, `scoring`, `sweep`, `importance`, `lens`,
-  `confidence`, `prompting`, `models`, `saving`, `gguf_export`, `preset_io`, `agent_tools`. Keep it that way.
+  `confidence`, `health`, `prompting`, `models`, `saving`, `gguf_export`, `preset_io`, `agent_tools`. Keep it that way.
 - `ModelStore.trial()` tries edits and puts everything back. `original_weights()` swaps the original numbers in.
 - Whoever uses the model holds a lease (`lease.py`). Long work runs as a `Job` (`jobs.py`), never on the UI thread.
 - Code that hooks into layers works only where `scoring.is_plain(model)` is true.

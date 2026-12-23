@@ -94,6 +94,7 @@ nothing about your change.
 | `weightpad/theme.py`, `icons.py`, `widgets.py` | Colours, sizes, fonts, icons and shared parts of the interface |
 | `weightpad/support.py`, `support_view.py` | The donation links, the start card and the heart button |
 | `tests/`, `tools/` | The tests, and scripts for checks with real models, example presets and pictures |
+| `docs/index.html`, `recordings.js` | The web page that breaks a model in the browser, and its answers, recorded by `tools/record_browser_page.py` |
 
 ## Style
 

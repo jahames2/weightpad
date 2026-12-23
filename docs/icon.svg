@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Four numbers of a model. One was set to nothing, and has the corner that marks an edited cell in the app. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#15151d" stroke="#3a3a52" stroke-width="1.5"/>
+  <rect x="9" y="9" width="22" height="22" rx="5" fill="#f08c3a"/>
+  <rect x="9" y="33" width="22" height="22" rx="5" fill="#4a90e2"/>
+  <rect x="33" y="33" width="22" height="22" rx="5" fill="#f08c3a"/>
+  <rect x="33" y="9" width="22" height="22" rx="5" fill="#33334a"/>
+  <path d="M41 9H50a5 5 0 0 1 5 5V23z" fill="#d9a3f0"/>
+</svg>

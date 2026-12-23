@@ -65,7 +65,7 @@ class PlaceBox(QWidget):
         self.list.setAccessibleName(name)
         self.list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.list.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.list.setMinimumContentsLength(16)
+        self.list.setMinimumContentsLength(14)
         self.list.addItem(first, None)
         self.list.currentIndexChanged.connect(self.changed)
         self.folder, self.file = button("Folder…", None, "folder"), button("File…", None, "open")

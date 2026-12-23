@@ -6,6 +6,7 @@ import time
 import pytest
 from PySide6.QtCore import Qt
 
+from weightpad import system
 from weightpad.palette import Entry, search, tensor_entries
 from weightpad.preset_io import user_preset_dir
 from window_helpers import *  # noqa: F403
@@ -48,7 +49,7 @@ def test_every_command_can_be_found_by_its_name(win):
 def test_commands_run_and_show_their_keys(win, qtbot):
     win.apply_edit(fill(mlp(win)))
     first = ask(win, "undo")[0]
-    assert first.title == "Undo" and first.shortcut == "Ctrl+Z"
+    assert first.title == "Undo" and first.shortcut == system.keys("Ctrl+Z")
     qtbot.keyClick(win.palette_card.input, Qt.Key_Return)
     assert not win.palette_card.isVisible() and win.store.edits == []
 

@@ -52,13 +52,13 @@ def test_edits_come_back_after_a_restart_and_can_be_undone(win, make_window, qtb
 
 
 def test_session_is_written_shortly_after_a_change_without_chat_text(win, qtbot, env):
-    win.chat.input.setText("a private thought")
+    win.chat.input.setText("a secret thought")  # not "private": temporary folders on a Mac are in /private
     win.apply_edit(fill(mlp(win)))
     qtbot.waitUntil(lambda: session_file(env).exists() and json.loads(session_file(env).read_text())["edits"] != [],
                     timeout=5000)
     text = session_file(env).read_text()
     assert set(json.loads(text)) == {"weightpad_preset", "model", "chat", "edits", "unsaved"}
-    assert "private" not in text
+    assert "secret" not in text
 
 
 def test_edits_saved_as_a_preset_are_still_saved_after_a_restart(win, make_window, qtbot, tmp_path, tiny_model,

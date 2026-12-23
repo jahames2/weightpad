@@ -5,6 +5,8 @@
 Usage (from the project root; loads ~2 GB, takes a few minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/smoke_app.py
 
+With `--pictures FOLDER` it also saves pictures of the window: with the welcome card, and after the first answer.
+
 Uses a temporary folder in ~/.cache (deleted afterwards) as XDG_DATA_HOME so your real presets are never touched, and answers every
 dialog automatically. Prints PASS/FAIL per check and exits non-zero on any failure.
 """
@@ -34,6 +36,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E4
 
 import weightpad.main as WM  # noqa: E402
 from _common import answer_questions, on_error  # noqa: E402
+from weightpad import theme  # noqa: E402
 from weightpad.preset_io import user_preset_dir  # noqa: E402
 
 dialogs: list[tuple[str, str]] = []
@@ -97,6 +100,16 @@ def run(w, app):
     w.chat.max_tokens.setValue(30)
     base = ask(w, "What is the capital of France?")["edited"]
     check("chat answers", "Paris" in base, base.splitlines()[-1][:60])
+    if "--pictures" in sys.argv:
+        folder = Path(sys.argv[sys.argv.index("--pictures") + 1])
+        size = w.size()
+        w.resize(1280, 800)
+        settle(1)
+        saved = w.grab().save(str(folder / "welcome.png"))
+        w.welcome.close_overlay()
+        settle(6)  # until the message at the bottom has gone
+        check("pictures saved", w.grab().save(str(folder / "window.png")) and saved)
+        w.resize(size)
 
     # grid
     name = "model.layers.0.mlp.down_proj.weight"
@@ -224,6 +237,7 @@ def run(w, app):
 
 def main():
     app = QApplication(sys.argv)
+    theme.apply(app, "dark")
     w = WM.MainWindow(start_card=False)
     w.show()
 

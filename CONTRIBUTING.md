@@ -74,7 +74,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tools/check_models.py  # downloads ab
 
 Every pull request runs the tests with Python 3.11 to 3.14 (`.github/workflows/ci.yml`).
 Tests on a Mac are separate (`mac.yml`), because GitHub often has no Mac free: a run where no job got a Mac says
-nothing about your change.
+nothing about your change. `codemagic.yaml` does the same on a Mac from Codemagic, started by hand.
 
 ## Where things are
 

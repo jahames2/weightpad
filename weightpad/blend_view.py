@@ -13,8 +13,8 @@ from .blend import HINT, STEPS, BlendResult, Stop, share_text
 from .charts import LineChart
 from .checks import CheckList, ChecksResult, Outcome
 from .checks_view import OutcomeView
-from .experiment_page import (CONFUSION, GAP, ButtonGrid, ChipRow, ExperimentPage, breakable, button, card, framed, group,
-                              score_text, text_label)
+from .experiment_page import (CONFUSION, GAP, ButtonGrid, ChipRow, ExperimentPage, breakable, button, card, framed,
+                              group, score_text, text_label)
 from .reference import names_of
 from .scoring import AnalysisError
 
@@ -36,9 +36,9 @@ def fill_blend_chart(chart: LineChart, result: BlendResult):
 
 class BlendPage(ExperimentPage):
     TITLE = "Blend two models"
-    LEAD = ("Training often makes a model better at one thing and worse at another. A blend lies between two versions of "
-            "a model, and sometimes it keeps the best of both. Your own questions are asked at every stop on the way "
-            "from the open model to the second one, and you see what each stop wins and loses.")
+    LEAD = ("Training often makes a model better at one thing and worse at another. A blend lies between two versions "
+            "of a model, and sometimes it keeps the best of both. Your own questions are asked at every stop on the "
+            "way from the open model to the second one, and you see what each stop wins and loses.")
     START = "Try the blends"
     REASON = "Two models are being blended…"
     COMPARES = True

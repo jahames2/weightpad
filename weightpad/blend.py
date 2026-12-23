@@ -16,14 +16,14 @@ from dataclasses import asdict, dataclass, field
 from .checks import Answer, Check, CheckList, _answer, _check_room, ready
 from .diff import Cancelled, check_cancel
 from .reference import Names, names_of
-from .scoring import AnalysisError, Score, _mean_loss, cant_score, encode_passages, passage_seconds, score_texts, \
-    text_hash, using
+from .scoring import (AnalysisError, Score, _mean_loss, cant_score, encode_passages, passage_seconds, score_texts,
+                      text_hash, using)
 from .sweep import reply_seconds
 
 STEPS = (4, 10)  # how many steps there can be between the two models
 NO_SECOND = "A blend needs a second model. Choose one that your model was trained from, or that was trained from it."
-HINT = ("These blends were only tried out: your model is unchanged. WeightPad can't save a blend yet, because mixing can "
-        "weaken what a model learned about safety, and there is no check for that so far.")
+HINT = ("These blends were only tried out: your model is unchanged. WeightPad can't save a blend yet, because mixing "
+        "can weaken what a model learned about safety, and there is no check for that so far.")
 
 
 @dataclass

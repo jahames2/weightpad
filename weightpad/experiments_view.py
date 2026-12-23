@@ -113,8 +113,8 @@ class ExperimentsView(QWidget):
         self.job: Job | None = None  # collects what a report needs
         self._report: tuple = ()
         self.pages = {"health": HealthPage(store), "checks": ChecksPage(store), "blend": BlendPage(store),
-                      "sweep": SweepPage(store), "layers": LayersPage(store), "lens": LensPage(store), "influence": InfluencePage(store),
-                      "blind": BlindPage(store)}
+                      "sweep": SweepPage(store), "layers": LayersPage(store), "lens": LensPage(store),
+                      "influence": InfluencePage(store), "blind": BlindPage(store)}
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_landing())
         for page in self.pages.values():
@@ -189,7 +189,7 @@ class ExperimentsView(QWidget):
 
     # --- moving around
     def open_experiment(self, key: str):
-        """Show the page of "health", "checks", "blend", "sweep", "layers", "lens", "influence" or "blind"."""
+        """Show the page of "health", "checks", "blend", "sweep" and so on, as in CARDS."""
         self.stack.setCurrentWidget(self.pages[key])
         self.pages[key].back_button.setFocus()
 

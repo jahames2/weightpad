@@ -115,8 +115,8 @@ def _content(store, results: dict, chat) -> list[tuple]:
                         (_percent(touched, total), f"of all numbers {differ}")])]
     out += _edits(store.edits) + _changes(changed, names)
     stale = results.get("stale", ())
-    for key, write in (("health", _health), ("checks", _checks), ("blend", _blend), ("sweep", _sweep), ("layers", _layers),
-                       ("lens", _lens), ("influence", _influence), ("blind", _blind)):
+    for key, write in (("health", _health), ("checks", _checks), ("blend", _blend), ("sweep", _sweep),
+                       ("layers", _layers), ("lens", _lens), ("influence", _influence), ("blind", _blind)):
         if results.get(key) is not None:
             other = getattr(results[key], "names", names).second != names.second
             out += write(results[key], [("note", OTHER if other else STALE)] if key in stale else [],

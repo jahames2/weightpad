@@ -64,7 +64,8 @@ def results(qapp, chat_store):
                                            Answer("b", False, "No."))], 2),
            "blend": BlendResult([Check(NASTY, "says", ["a"])], 5, [
                Stop(0.0, Score(9.0, 2.2, 5, "", False, False), [Answer("a", True)]),
-               Stop(1.0, Score(None, None, 5, "", False, True), [Answer("", False, "Broken.", True)])], names=BLEND_NAMES),
+               Stop(1.0, Score(None, None, 5, "", False, True), [Answer("", False, "Broken.", True)])],
+               names=BLEND_NAMES),
            "influence": InfluenceResult(NASTY, "Who?", "sentences",
                                         [Part("instructions", 0, 3, NASTY), Part("question", 0, 4, "Who?")],
                                         Side(NASTY, drops=[1.8, -0.4]), Side("", cut=True, drops=[0.0, float("nan")])),

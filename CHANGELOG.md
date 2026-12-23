@@ -2,6 +2,21 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.5.0 — 2026-12-23
+
+- **Compare two models.** Choose *Compare with another model…* in the View menu, for example the model yours was trained
+  from. Both answer side by side in the chat, and What changed, the Map, three experiments and the report show how they
+  differ. The second model is only read, never changed. It needs the same size and the same word pieces as the open
+  one, as a folder with `.safetensors` files, and enough free memory for both.
+- **“Which words mattered?”, a new experiment.** See which sentences or words of your instructions and your question the
+  answer depended on. It shows whether the AI followed an instruction or ignored it.
+- **“Model health check”, a new experiment.** It looks at every number of a model for signs that it is broken. If you
+  also choose the model it was trained from, it shows how much the training changed each layer. It can check a model that
+  you haven't opened.
+- Opening a model that is already broken now says so. Before, the chat blamed edits you never made.
+- Stop, pressed just before a new reply began, could still write a piece of a word. Now it writes nothing.
+- WeightPad still hasn't run on a real Mac.
+
 ## 0.4.0 — 2026-12-22
 
 - **“How sure” in the chat.** Press it and every word is shaded by how sure the AI was of it. Point at a word to see what

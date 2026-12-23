@@ -19,7 +19,8 @@ import torch
 
 from .confidence import one_word
 from .diff import Cancelled, check_cancel
-from .prompting import context_limit, encode_messages
+from .prompting import encode_messages
+from .reference import Names, both_can_read, names_of
 from .scoring import AnalysisError, is_plain, using
 from .sweep import reply_seconds, write_tokens
 
@@ -71,8 +72,9 @@ class InfluenceResult:
     level: str
     parts: list[Part]
     original: Side | None = None
-    edited: Side | None = None  # None: the model has no changes, or the test was stopped before
+    edited: Side | None = None  # None: there is only the original model, or the test was stopped before
     cancelled: bool = False
+    names: Names = Names()
 
     @property
     def sides(self) -> list[tuple[str, Side]]:
@@ -157,17 +159,18 @@ def _messages(instructions: str, question: str, system: bool) -> list[dict]:
 # --------------------------------------------------------------------------- measuring
 def measure(store, instructions: str, question: str, level: str = SENTENCES, lease=None, progress=None,
             cancel=None) -> InfluenceResult:
-    """Let the edited model, if there is one, and the original answer, and leave out every part once.
+    """Let the edited model, if there is one, and the original (or the second model) answer, and leave out every part
+    once.
 
     Each model is asked about its own answer. When cancel() returns True, what is finished is kept."""
     instructions, question = instructions.strip(), question.strip()
     parts = split(instructions, question, level)
     with using(store, lease, "The model is being tested with parts of your text left out…") as held:
         _room(store, instructions, question)
-        changed = any(store.is_changed(n) for n in store.edited_names())
-        result = InfluenceResult(instructions, question, level, parts)
+        two, names = _two(store), names_of(store)
+        result = InfluenceResult(instructions, question, level, parts, names=names)
         each = REPLY_STEPS + 1 + len(parts)
-        total = each * (2 if changed else 1)
+        total = each * (2 if two else 1)
 
         def test(role: str, done: int, name: str):
             def step(i, text):
@@ -177,11 +180,15 @@ def measure(store, instructions: str, question: str, level: str = SENTENCES, lea
 
             _test(store, result, role, step, cancel)
 
+        def bring_in(_done, _of, _text):
+            if progress:
+                progress(each, total, f"Bringing in {names.said('original')}")
+
         try:
-            if changed:
-                test("edited", 0, " with your edited model")
-                with store.original_weights(held):
-                    test("original", each, " with the original model")
+            if two:
+                test("edited", 0, f" with {names.said('edited')}")
+                with store.compared_weights(held, bring_in, cancel):
+                    test("original", each, f" with {names.said('original')}{'' if names.second else ' model'}")
             else:
                 test("original", 0, "")
             if progress:
@@ -191,6 +198,11 @@ def measure(store, instructions: str, question: str, level: str = SENTENCES, lea
             if result.edited and result.original and len(result.original.drops) < len(parts):
                 result.original = None  # half of it beside the whole of the other would look like a difference
     return result
+
+
+def _two(store) -> bool:
+    """Whether there are two models to test."""
+    return store.second is not None or any(store.is_changed(n) for n in store.edited_names())
 
 
 def _test(store, result: InfluenceResult, role: str, step, cancel):
@@ -232,7 +244,7 @@ def _ends(store) -> set:
 def _room(store, instructions: str, question: str) -> torch.Tensor:
     """The whole prompt as tokens, or AnalysisError if it is too long."""
     ids = encode_messages(store.tokenizer, _messages(instructions, question, bool(instructions)))[0]["input_ids"]
-    most = min(context_limit(store.model) or LONGEST, LONGEST) - REPLY_TOKENS
+    most = both_can_read(store, LONGEST) - REPLY_TOKENS
     if ids.shape[1] > most:
         raise AnalysisError(f"This text is too long: it has {ids.shape[1]:,} tokens (pieces of words), and up to "
                             f"{most:,} can be used here. Make it shorter and try again.")
@@ -250,8 +262,7 @@ def estimate_seconds(store, instructions: str, question: str, level: str = SENTE
         start = time.perf_counter()
         _likelihood(store.model, ids, ids[:, :1].repeat(1, REPLY_TOKENS))
         once = time.perf_counter() - start
-        models = 2 if any(store.is_changed(n) for n in store.edited_names()) else 1
-        return models * (reply + (len(parts) + 2) * once)
+        return (2 if _two(store) else 1) * (reply + (len(parts) + 2) * once)
 
 
 # ------------------------------------------------------------------------------- words
@@ -312,18 +323,24 @@ def _biggest_shift(result: InfluenceResult) -> int | None:
 
 def finding(result: InfluenceResult) -> str:
     """What the test shows, in plain words."""
+    missing = _original(result.names.said("original"), result.names)
     early = "" if not result.cancelled else " The test was stopped early, so " + (
-        "the original model is missing." if result.edited and len(result.edited.drops) == len(result.parts) else
+        f"{missing} is missing." if result.edited and len(result.edited.drops) == len(result.parts) else
         "not every part was tested.")
     return _finding(result) + early
 
 
+def _original(said: str, names: Names) -> str:
+    return said if names.second else f"{said} model"
+
+
 def _finding(result: InfluenceResult) -> str:
+    names = result.names
     asked = result.parts[0].where == INSTRUCTIONS
     whole = "your instructions" if asked else "any single part of your question"
     if len(result.sides) == 1:
         role, side = result.sides[0]
-        whose = "Your edited model's answer" if role == "edited" else "The answer"
+        whose = f"{names.start(role)}'s answer" if role == "edited" else "The answer"
         if side.broken:
             return "The model's numbers run off to NaN or infinity, so there is no answer to look at."
         top = strongest(result, side)
@@ -334,10 +351,11 @@ def _finding(result: InfluenceResult) -> str:
     if result.original.broken and result.edited.broken:
         return "The numbers of both models run off to NaN or infinity, so there are no answers to look at."
     if result.original.broken or result.edited.broken:
-        whose, other, side = (("Your edited model", "original's", result.original) if result.edited.broken else
-                              ("The original model", "edited model's", result.edited))
+        whose, other, side = ((names.start("edited"), names.start("original"), result.original)
+                              if result.edited.broken else
+                              (_original(names.start("original"), names), names.start("edited"), result.edited))
         top = strongest(result, side)
-        return f"{whose} breaks down, so it has no answer to look at. The {other} answer " + (
+        return f"{whose} breaks down, so it has no answer to look at. {other}'s answer " + (
             f"hardly depended on {whole}." if top is None else f"depended most on {quoted(result.parts[top])}.")
     a, b = strongest(result, result.original), strongest(result, result.edited)
     if a is None and b is None:
@@ -349,7 +367,7 @@ def _finding(result: InfluenceResult) -> str:
         def rest(top):
             return f"hardly depended on {whole}" if top is None else f"depended most on {quoted(result.parts[top])}"
 
-        text = f"The original's answer {rest(a)}. Your edited model's {rest(b)}."
+        text = f"{names.start('original')}'s answer {rest(a)}. {names.start('edited')}'s {rest(b)}."
     most = _biggest_shift(result)
     if most is not None and not most == a == b:
         text += f" The biggest difference is {quoted(result.parts[most])}: {_both(result, most)}."
@@ -357,5 +375,4 @@ def _finding(result: InfluenceResult) -> str:
 
 
 def _both(result: InfluenceResult, i: int) -> str:
-    return (f"{share_text(result.original.share(i))} in the original, {share_text(result.edited.share(i))} in your "
-            "edited model")
+    return ", ".join(f"{share_text(side.share(i))} in {result.names.said(role)}" for role, side in result.sides)

@@ -8,7 +8,9 @@
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
     lens      LensResult               health    HealthResult
     influence InfluenceResult
-    stale     names of the results that were measured before the latest edits
+    stale     names of the results that were measured before the latest edits, or with another second model
+
+If there is a second model, its numbers take the place of the original ones wherever two models are compared.
 
 `chat` is {"edited": [messages], "original": [messages]}. The file needs nothing else: pictures are inside it, and
 it has no scripts and no links. Whatever comes from a model or a preset is escaped, and folders on this computer
@@ -31,19 +33,22 @@ from .blind_view import pick_text
 from .charts import BarChart, Chart, LineChart
 from .confidence import percent
 from .diff import diff_all
+from .diff_view import size_text, strength
 from .edits import describe
 from .experiment_page import CONFUSION, score_text
 from .grid_view import friendly_name
 from .health_view import fill_health_chart, table_text
-from .influence_view import HEADS, NAMES, hint_text
+from .influence_view import HEADS, hint_text
 from .layers_view import fill_layers_chart
 from .preset_io import write_atomic
+from .reference import Names, names_of
 from .scoring import confusion_change
 from .stats import show
-from .sweep_view import fill_sweep_chart
+from .sweep_view import fill_sweep_chart, original_title
 
 MOST_ROWS = 60
 STALE = "These results were measured before the latest edits."
+OTHER = "These results are from another comparison than the rest of this report."
 CHART_SIZE = 720, 300
 
 
@@ -94,22 +99,28 @@ def _png(chart: Chart, palette: str) -> str:
 def _content(store, results: dict, chat) -> list[tuple]:
     """The report as a list of blocks, which both formats know how to write."""
     changes = results.get("changes")
-    changes = diff_all(store) if changes is None else changes
-    changed = sorted((c for c in changes if c.changed), key=lambda c: c.percent, reverse=True)
+    changes, names = diff_all(store, second=store.second) if changes is None else changes, names_of(store)
+    # training moves nearly every number, so there the size of the change tells more than how many there are
+    changed = sorted((c for c in changes if c.changed), key=strength if names.second else lambda c: c.percent,
+                     reverse=True)
     total, touched = sum(c.count for c in changes), sum(c.changed for c in changes)
     active = [e for e in store.edits if not e.get("off")]
+    differ = "different from the second model" if names.second else "changed"
     out = [("title", "WeightPad report"), ("lead", model_name(store.model_id)),
+           *([("text", f"Compared with a second model: {names.original}")] if names.second else []),
            ("figures", [(f"{len(active)}", "edit" if len(active) == 1 else "edits"),
-                        (f"{len(changed):,} of {len(changes):,}", "tensors changed"),
-                        (_percent(touched, total), "of all numbers changed")])]
-    out += _edits(store.edits) + _changes(changed)
+                        (f"{len(changed):,} of {len(changes):,}", f"tensors {differ}"),
+                        (_percent(touched, total), f"of all numbers {differ}")])]
+    out += _edits(store.edits) + _changes(changed, names)
     stale = results.get("stale", ())
     for key, write in (("health", _health), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
                        ("influence", _influence), ("blind", _blind)):
         if results.get(key) is not None:
-            out += write(results[key], [("note", STALE)] if key in stale else [])
+            other = getattr(results[key], "names", names).second != names.second
+            out += write(results[key], [("note", OTHER if other else STALE)] if key in stale else [],
+                         *([original_title(store)] if key == "sweep" else []))
     if chat:
-        out += _chat(chat)
+        out += _chat(chat, names)
     return [*out, ("foot", f"Made with WeightPad {__version__} on {date.today().isoformat()}. The original model "
                            "files were not changed.")]
 
@@ -133,15 +144,23 @@ def _edits(edits: list[dict]) -> list[tuple]:
     return [("heading", "Edits"), ("text", "Applied in this order:"), ("steps", items)]
 
 
-def _changes(changed: list) -> list[tuple]:
+def _changes(changed: list, names: Names) -> list[tuple]:
     out = [("heading", "What changed")]
     if not changed:
-        return [*out, ("text", "No number differs from the original.")]
-    rows = [(friendly_name(c.name), c.name, f"{c.changed:,}", _percent(c.changed, c.count),
+        return [*out, ("text", f"No number differs from {names.said('original')}.")]
+    if names.second:
+        out.append(("text", f"How {names.said('edited')} differs from {names.said('original')}:"))
+    rows = [(friendly_name(c.name), c.name, f"{c.changed:,}",
+             size_text(c) if names.second else _percent(c.changed, c.count),
              "broken" if c.largest is None else show(c.largest)) for c in changed[:MOST_ROWS]]
-    out.append(("table", ("Part", "Tensor", "Numbers changed", "Share", "Largest change"), rows))
+    out.append(("table", ("Part", "Tensor", "Numbers changed", "Size of change" if names.second else "Share",
+                          "Largest change"), rows))
     if len(changed) > MOST_ROWS:
-        out.append(("text", f"And {len(changed) - MOST_ROWS:,} more tensors with smaller shares."))
+        out.append(("text", f"And {len(changed) - MOST_ROWS:,} more tensors with smaller "
+                            f"{'changes' if names.second else 'shares'}."))
+    if names.second:
+        out.append(("small", "Size of change: all changes in the table together, next to the size of the numbers in "
+                             f"{names.said('original')}."))
     return out
 
 
@@ -168,7 +187,7 @@ def _health(result, notes) -> list[tuple]:
     return out + [("small", text) for text in health.notes(result)]
 
 
-def _sweep(result, notes) -> list[tuple]:
+def _sweep(result, notes, original: str) -> list[tuple]:
     chart = LineChart("Confusion at each strength")
     fill_sweep_chart(chart, result)
     out = [("heading", "How much can it take?"), *notes,
@@ -187,7 +206,7 @@ def _sweep(result, notes) -> list[tuple]:
     out.append(("table", ("Strength", "Confusion score", "In words"), rows))
     for i, prompt in enumerate(result.prompts):
         out += [("subheading", f"Replies to “{prompt}”"),
-                ("reply", "Original model", result.original_replies[i])]
+                ("reply", original, result.original_replies[i])]
         out += [("reply", f"At {sweep.value_text(result.edit, p.value)}",
                  p.replies[i] if p.replies else "(broken, no reply)") for p in result.points]
     return out
@@ -218,15 +237,16 @@ def _lens(result, notes) -> list[tuple]:
     def cell(guesses):
         return f"{guesses[0].word} · {percent(guesses[0].chance)}" if guesses else "broken"
 
-    how = "Answering" if result.mode == lens.CHAT else "Going on after"
+    names, how = result.names, "Answering" if result.mode == lens.CHAT else "Going on after"
     out = [("heading", "Watch the answer form"), *notes, ("text", f"{how} “{result.prompt}”"),
            ("text", lens.finding(result))]
-    head = ("After layer", "Original model") + (("Edited model", "") if result.compared else ())
+    head = ("After layer", names.original) + ((names.edited, "") if result.compared else ())
     rows = [(f"{r.layer}", cell(r.original)) + (
         (cell(r.edited), "They part ways here" if r.layer == result.parting else "≠" if r.differs else "")
         if result.compared else ()) for r in result.rungs]
+    note = f" {names.note}" if names.note and result.mode == lens.CHAT else ""
     return [*out, ("table", head, rows), ("small", "The best guess for the next word after every layer. The last one is "
-                                                   "the model's own answer.")]
+                                                   f"the model's own answer.{note}")]
 
 
 def _influence(result, notes) -> list[tuple]:
@@ -238,28 +258,30 @@ def _influence(result, notes) -> list[tuple]:
 
         parts = sorted(sorted(parts, key=weight, reverse=True)[:MOST_ROWS])
     out = [("heading", "Which words mattered?"), *notes, ("text", influence.finding(result)),
-           ("table", ("Left out", "Part of", *(NAMES[role] for role, _side in result.sides)),
+           ("table", ("Left out", "Part of", *(result.names.title(role) for role, _side in result.sides)),
             [(part.text, HEADS[part.where], *("broken" if side.broken else influence.share_text(side.share(i))
                                               for _role, side in result.sides)) for i, part in parts])]
     if len(result.parts) > MOST_ROWS:
         out.append(("text", f"And {len(result.parts) - MOST_ROWS:,} more that mattered less."))
-    out += [("reply", f"{NAMES[role]}'s answer" + (" (its beginning)" if side.cut else ""), side.reply)
+    out += [("reply", result.names.answer(role) + (" (its beginning)" if side.cut else ""), side.reply)
             for role, side in result.sides]
     return [*out, ("small", hint_text(result))]
 
 
 def _blind(test, notes) -> list[tuple]:
-    v = verdict(test)
+    v, names = verdict(test), test.names
     out = [("heading", "Blind taste test"), *notes, ("text", f"{v.title}. {v.text}")]
     for i, r in enumerate(test.rounds, 1):
         out += [("subheading", f"Round {i}: {r.prompt}"), ("text", pick_text(r)),
-                ("reply", "Edited model", r.edited), ("reply", "Original model", r.original)]
-    return out
+                ("reply", names.edited, r.edited), ("reply", names.original, r.original)]
+    return [*out, ("small", names.note)] if names.note else out
 
 
-def _chat(chat: dict) -> list[tuple]:
+def _chat(chat: dict, names: Names) -> list[tuple]:
     out = []
-    for key, title in (("edited", "Chat with the edited model"), ("original", "Chat with the original model")):
+    titles = (f"Chat with {names.edited}", f"Chat with {names.original}") if names.second else (
+        "Chat with the edited model", "Chat with the original model")
+    for key, title in zip(("edited", "original"), titles):
         messages = [m for m in chat.get(key, ()) if m.get("role") in ("user", "assistant")]
         if messages:
             out.append(("heading", title))
@@ -297,6 +319,7 @@ li {{ margin-bottom: 4px; }}
 .table {{ overflow-x: auto; margin: 0 0 16px; }}
 table {{ width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }}
 th, td {{ padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }}
+td:nth-child(n+3) {{ overflow-wrap: normal; }}
 th {{ color: var(--muted); font-weight: 600; }}
 img {{ display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }}
 img.dark {{ display: none; }}

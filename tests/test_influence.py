@@ -225,7 +225,7 @@ def test_finding(result, words):
 def test_finding_when_something_is_missing():
     r = made_up((0.5, 0.8), (0.5, 0.8))
     r.original = Side("", broken=True)
-    assert finding(r) == ("The original model breaks down, so it has no answer to look at. The edited model's answer "
+    assert finding(r) == ("The original model breaks down, so it has no answer to look at. Your edited model's answer "
                           "depended most on “Say hi”.")
     r.edited = Side("", broken=True)
     assert finding(r).startswith("The numbers of both models run off")

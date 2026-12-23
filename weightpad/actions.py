@@ -185,8 +185,8 @@ def build_actions(win):
                       "Also answer with the untouched model, side by side", idle, checkable=True)
     win.chat.compare.toggled.connect(win._sync_compare)
     win.a_compare_with = A("compare_with", "Compare with another model…", win.comparison.choose, "model", None,
-                           "Choose a second model, such as the one this was trained from, and chat with both side by "
-                           "side", win.comparison.why_not)
+                           "Choose a second model, such as the one this was trained from, to chat with both and see "
+                           "how they differ", win.comparison.why_not)
     win.a_stop_comparing = A("stop_comparing", "Stop comparing with another model", win.comparison.stop, "close", None,
                              "Compare with this model's own original numbers again", win.comparison.why_not_stop)
     win.a_palette = A("palette", "Find anything…", win.open_palette, "search", "Ctrl+K",
@@ -214,7 +214,8 @@ def build_actions(win):
         A(f"tab_{cid}", text, lambda _=False, v=view: win.center.show_view(v), icon, f"Ctrl+{n}", tip)
         for n, (cid, view, text, icon, tip) in enumerate((
             ("numbers", win.numbers, "Show the numbers", "tensor", "The numbers of the open tensor"),
-            ("changes", win.changes, "Show what changed", "diff", "Every tensor that differs from the original"),
+            ("changes", win.changes, "Show what changed", "diff",
+             "Every tensor that differs from the original, or from a second model"),
             ("stats", win.stats, "Show stats", "chart", "How the numbers of the open tensor are spread"),
             ("map", win.map, "Show the model map", "map", "The whole model at a glance"),
             ("experiments", win.experiments, "Show experiments", "target", "Find out what the model can take")), 1)]
@@ -227,7 +228,7 @@ def build_actions(win):
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),
             ("influence", "Which words mattered?", "highlight", "See which parts of your text the answer depended on"),
-            ("blind", "Blind taste test", "blind", "Tell your edited model from the original without names"))]
+            ("blind", "Blind taste test", "blind", "Tell two models apart without their names"))]
     win.a_report = A("save_report", "Save a report…", win.save_report, "report", None,
                      "One file with your edits, what they changed and the results of your experiments", model)
     win.a_break = A("first_break", "Break your first AI", lambda: win.first_break.start(), "sparkle", None,

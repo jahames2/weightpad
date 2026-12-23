@@ -3,6 +3,7 @@
 """What the chat panel offers: settings, editing and repeating messages, comparing, saving, small print."""
 import copy
 import json
+import threading
 import time
 
 import pytest
@@ -322,11 +323,24 @@ def test_real_regenerate_that_ends_early(real, qtbot, monkeypatch, how):
     before = everything(real)
     if how == "error":
         monkeypatch.setattr(KeptPrompts, "read", lambda *a, **k: (_ for _ in ()).throw(MemoryError()))
+    else:
+        read, started, stopped = KeptPrompts.read, threading.Event(), threading.Event()
+
+        def stopped_meanwhile(*a, **k):
+            started.set()
+            assert stopped.wait(20)
+            return read(*a, **k)
+
+        monkeypatch.setattr(KeptPrompts, "read", stopped_meanwhile)
+    written = []
+    monkeypatch.setattr(real.store.model, "generate", lambda **kw: written.append(kw))
     real.regenerate()
     if how == "stop":
+        qtbot.waitUntil(started.is_set)
         real.stop()
+        stopped.set()
     qtbot.waitUntil(lambda: not real.busy(), timeout=20000)
-    assert everything(real) == before
+    assert everything(real) == before and not written
 
 
 def test_regenerate_after_an_experiment_is_not_the_same_reply(real, qtbot):

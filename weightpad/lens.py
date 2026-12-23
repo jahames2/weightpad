@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 import torch
 
 from .diff import check_cancel
-from .prompting import context_limit, encode_messages
+from .prompting import encode_messages
+from .reference import Names, both_can_read, names_of
 from .scoring import MAX_PIECES, AnalysisError, is_plain, using
 
 TEXT, CHAT = "text", "chat"  # go on with the text as it is, or answer it like a chat message
@@ -39,7 +40,7 @@ class Rung:
     """One layer: its best guesses, likeliest first. An empty list means the numbers were broken (NaN or infinity)."""
     layer: int
     original: list[Guess]
-    edited: list[Guess] | None = None  # None: the model has no changes, so there is nothing to compare
+    edited: list[Guess] | None = None  # None: there is only the original model, so there is nothing to compare
 
     @property
     def differs(self) -> bool:
@@ -51,6 +52,7 @@ class LensResult:
     prompt: str
     mode: str
     rungs: list[Rung] = field(default_factory=list)
+    names: Names = Names()
 
     @property
     def compared(self) -> bool:
@@ -88,7 +90,7 @@ def encode(store, prompt: str, mode: str) -> torch.Tensor:
         ids = encode_messages(store.tokenizer, [{"role": "user", "content": prompt}])[0]["input_ids"]
     else:
         ids = store.tokenizer(prompt, return_tensors="pt")["input_ids"]
-    most = min(context_limit(store.model) or MAX_PIECES, MAX_PIECES)
+    most = both_can_read(store, MAX_PIECES)
     if ids.shape[1] > most:
         raise AnalysisError(f"This text is too long: it has {ids.shape[1]:,} tokens (pieces of words), and up to "
                             f"{most:,} can be used here. Make it shorter and try again.")
@@ -96,30 +98,38 @@ def encode(store, prompt: str, mode: str) -> torch.Tensor:
 
 
 def watch(store, prompt: str, mode: str = TEXT, lease=None, progress=None, cancel=None) -> LensResult:
-    """Every layer's best guess for the next word, in the original model and, if it was changed, in the edited one."""
+    """Every layer's best guess for the next word, in the original model and, if it was changed, in the edited one. If
+    there is a second model, it takes the place of the original."""
     with using(store, lease, "The model is being watched while it thinks…") as held:
         _check(store)
-        ids, name = encode(store, prompt, mode), _namer(store, prompt if mode == TEXT else "")
+        ids, names = encode(store, prompt, mode), names_of(store)
         count = len(store.model.model.layers)
-        changed = any(store.is_changed(n) for n in store.edited_names())
-        total = count * (2 if changed else 1)
+        two = store.second is not None or any(store.is_changed(n) for n in store.edited_names())
+        total = count * (2 if two else 1)
 
         def read(done: int, text: str) -> list[list[Guess]]:
             def step(i):
                 if progress:
                     progress(done + i, total, text)
 
+            name = _namer(store, prompt if mode == TEXT else "")  # each model can have an end of its own
             return _read(store.model, ids, name, step, cancel)
 
-        if changed:
-            edited = read(0, "Reading with your edited model")
-            with store.original_weights(held):
-                original = read(count, "Reading with the original model")
+        def bring_in(_done, _of, _text):
+            if progress:
+                progress(count, total, f"Bringing in {names.said('original')}")
+
+        if two:
+            edited = read(0, f"Reading with {names.said('edited')}")
+            with store.compared_weights(held, bring_in, cancel):
+                original = read(count, f"Reading with {names.said('original')}"
+                                       f"{'' if names.second else ' model'}")
         else:
             original, edited = read(0, "Reading"), [None] * count
         if progress:
             progress(total, total, "")
-    return LensResult(prompt.strip(), mode, [Rung(i, *pair) for i, pair in enumerate(zip(original, edited))])
+    return LensResult(prompt.strip(), mode, [Rung(i, *pair) for i, pair in enumerate(zip(original, edited))],
+                      names)
 
 
 def estimate_seconds(store, prompt: str, mode: str = TEXT, lease=None, cancel=None) -> float:
@@ -234,11 +244,12 @@ def finding(result: LensResult) -> str:
             f"It is the best guess from layer {layer} on." if layer < last.layer else "Only the last layer decides that.")
     if result.parting is None:
         return f"Both models have the same best guess after every layer, and the next word is {before}."
-    where = f"The two first part ways at layer {result.parting}"
+    where, names = f"The two first part ways at layer {result.parting}", result.names
     if not last.differs:
         return f"{where}, but both end up with {before}."
+    first, second = names.start("original"), names.said("edited")
     if not last.edited:
-        return f"{where}. The original's next word is {before}, and your edited model breaks down."
+        return f"{where}. {first}'s next word is {before}, and {second} breaks down."
     if not last.original:
-        return f"{where}. The original breaks down, and your edited model's next word is {after}."
-    return f"{where}. The original's next word is {before}, your edited model's is {after}."
+        return f"{where}. {first} breaks down, and {second}'s next word is {after}."
+    return f"{where}. {first}'s next word is {before}, {second}'s is {after}."

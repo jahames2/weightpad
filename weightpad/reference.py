@@ -9,6 +9,7 @@ into the edits, a preset or a saved model.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -149,6 +150,11 @@ class SecondModel:
     limit: int | None                        # how many tokens it can read at once
     same_format: bool                        # it expects a chat to be written down the way the open model does
 
+    @property
+    def key(self) -> str:
+        """Names its numbers: the same when the same files are chosen again."""
+        return hashlib.blake2b(repr((str(self.folder), self.files)).encode(), digest_size=16).hexdigest()
+
     def check_files(self):
         """Raise AnalysisError if the files aren't the ones that were examined."""
         if _stamps(path for path, _size, _time in self.files) != self.files:
@@ -167,6 +173,58 @@ class SecondModel:
                 return t
 
             yield read
+
+
+@dataclass(frozen=True)
+class Names:
+    """What the two sides of a comparison are called. "edited" is the open model, and "original" is what it is compared
+    with: its own original numbers, or a second model."""
+    edited: str = "Edited model"         # as a title
+    original: str = "Original model"
+    said_edited: str = "your edited model"  # inside a sentence
+    said_original: str = "the original"
+    second: str = ""                     # the second model's key
+    note: str = ""                       # what to know about the second model's replies
+
+    def title(self, role: str) -> str:
+        return getattr(self, role)
+
+    def said(self, role: str) -> str:
+        return getattr(self, f"said_{role}")
+
+    def start(self, role: str) -> str:
+        """The same as said(), at the start of a sentence."""
+        said = self.said(role)
+        return said[0].upper() + said[1:] if said.startswith(("the ", "your ")) else said  # a name stays as it is
+
+    def answer(self, role: str) -> str:
+        """The title of an answer."""
+        return f"{self.title(role)}: the answer" if self.second else f"{self.title(role)}'s answer"
+
+
+def both_can_read(store, most: int) -> int:
+    """How many tokens the open model and what it is compared with can both read at once, up to `most`."""
+    limits = config_limit(store.model.config), store.second.limit if store.second else None
+    return min(most, *(n for n in limits if n)) if any(limits) else most
+
+
+def names_of(store) -> Names:
+    """The names for a comparison that starts now."""
+    second = store.second
+    if second is None:
+        return Names()
+    edited = bool(store.edited_names())
+    mine, other = _opened_name(store), second.name
+    note = "" if second.same_format else (
+        f"{other} expects chats in another format. Here both models get the open model's, so it may answer a little "
+        "differently than it does by itself.")
+    return Names(f"{mine}, with your edits" if edited else mine, other if other != mine else f"{other} (second model)",
+                 "your edited model" if edited else _short_name(mine),
+                 _short_name(other) if other != mine else "the second model", second.key, note)
+
+
+def _short_name(name: str) -> str:
+    return name if len(name) <= 40 else f"{name[:22]}…{name[-17:]}"
 
 
 def _stamps(paths) -> tuple[tuple[Path, int, int], ...]:

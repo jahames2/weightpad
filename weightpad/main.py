@@ -87,7 +87,8 @@ class MainWindow(QMainWindow):
         self.experiments = ExperimentsView(self.store, lambda: self.chat.histories)
         for view, title, icon, tip in (
                 (self.numbers, "Numbers", "tensor", "The numbers of the open tensor"),
-                (self.changes, "What changed", "diff", "Every tensor that differs from the original"),
+                (self.changes, "What changed", "diff",
+                 "Every tensor that differs from the original, or from a second model"),
                 (self.stats, "Stats", "chart", "How the numbers of the open tensor are spread"),
                 (self.map, "Map", "map", "The whole model at a glance"),
                 (self.experiments, "Experiments", "target", "Find out what the model can take")):

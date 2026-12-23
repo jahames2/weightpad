@@ -16,7 +16,7 @@ from PySide6.QtGui import QAction, QTextCursor
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
-from . import icons, system, theme
+from . import icons, theme
 from .chat_bubbles import (MessageBubble, compare_replies, render_markdown, small_font,  # noqa: F401 - part of the API
                            unsure_color)
 from .chat_settings import DEFAULT_INSTRUCTIONS, InstructionsField, SettingsCard
@@ -25,6 +25,7 @@ from .experiment_page import fingerprint
 from .lease import StoreBusy
 from .preset_io import write_atomic
 from .prompting import encode_messages, model_sampling  # noqa: F401 - part of the API
+from .reference import Names, names_of
 from .widgets import ElidedLabel
 
 STARTERS = ("What is the capital of France?", "Write a short poem about rain.",
@@ -584,12 +585,8 @@ class ChatPanel(QWidget):
 
     def _titles(self) -> dict[str, str]:
         """What the models are called, above the columns and in a saved chat."""
-        if self.second is None:
-            return {"edited": "Edited model", "original": "Original model"}
-        mine, other = system.last_part(self.store.model_id or ""), self.second.name
-        if other == mine:
-            other += " (second model)"
-        return {"edited": f"{mine}, with your edits" if self.store.edited_names() else mine, "original": other}
+        names = names_of(self.store) if self.second else Names()
+        return {"edited": names.edited, "original": names.original}
 
     def second_changed(self):
         """Another model is compared with now. Its column starts again: it didn't say what is in there."""
@@ -622,8 +619,7 @@ class ChatPanel(QWidget):
         if second is not None:
             button.setToolTip(f"Stop comparing with {second.name}")
             button.setAccessibleName(button.toolTip())
-            self.format_note.setText(f"{second.name} expects chats in another format. Here both models get the open "
-                                     "model's, so it may answer a little differently than it does by itself.")
+            self.format_note.setText(names_of(self.store).note)
         self.format_note.setVisible(comparing and second is not None and not second.same_format)
 
     def _answered(self, pane) -> int:

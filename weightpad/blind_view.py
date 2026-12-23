@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
-"""The page "Blind taste test": two replies without names, and one of them is from the edited model."""
+"""The page "Blind taste test": two replies without names, and one of them is from the open model."""
 from __future__ import annotations
 
 import random
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QPlainTextEdit
 from .blind_test import (FEWEST, FIRST, MOST, PROMPTS, SECOND, UNSURE, Round, check_prompts, estimate_seconds,
                          run_blind_test, verdict, why_not)
 from .experiment_page import ButtonGrid, ExperimentPage, ReplyPair, button, group, text_label
+from .reference import names_of
 from .scoring import AnalysisError
 
 
@@ -30,6 +31,7 @@ class BlindPage(ExperimentPage):
             "the one you think is from the edited model. Can you really tell?")
     START = "Write the replies"
     REASON = "Two models are answering for the blind taste test…"
+    COMPARES = True
 
     def __init__(self, store, parent=None):
         super().__init__(store, parent)
@@ -50,11 +52,12 @@ class BlindPage(ExperimentPage):
         play.setSpacing(12)
         self.prompt_text = text_label()
         self.pair = ReplyPair()
-        play.addWidget(text_label("Which reply is from your edited model?", "title"))
+        self.question = text_label("", "title")
+        play.addWidget(self.question)
         play.addWidget(self.prompt_text)
         play.addWidget(self.pair)
-        self.guesses = {FIRST: button("Reply A is edited"), SECOND: button("Reply B is edited"),
-                        UNSURE: button("Can't tell")}
+        self.guesses = {FIRST: button(""), SECOND: button(""), UNSURE: button("Can't tell")}
+        self._name_buttons(False)
         self.guesses[FIRST].clicked.connect(self._guess_first)
         self.guesses[SECOND].clicked.connect(self._guess_second)
         self.guesses[UNSURE].clicked.connect(self._guess_unsure)
@@ -77,6 +80,12 @@ class BlindPage(ExperimentPage):
         self.result_box.addWidget(self.outcome)
         self.finish_setup()
 
+    def _name_buttons(self, second: bool):
+        for guess, letter in ((FIRST, "A"), (SECOND, "B")):
+            text = f"Reply {letter}" if second else f"Reply {letter} is edited"
+            self.guesses[guess].setText(text)
+            self.guesses[guess].setAccessibleName(text)
+
     def _size_prompts(self):
         margins = 2 * (self.prompts.frameWidth() + round(self.prompts.document().documentMargin())) + 12
         self.prompts.setFixedHeight((MOST + 1) * self.prompts.fontMetrics().lineSpacing() + margins)
@@ -90,12 +99,20 @@ class BlindPage(ExperimentPage):
     def why_not(self):
         return why_not(self.store)
 
+    def lead_text(self):
+        names = names_of(self.store)
+        if not names.second:
+            return self.LEAD
+        return (f"{names.start('edited')} and {names.said('original')} answer the same prompts. You see both replies "
+                f"without names and pick the one you think is from {names.said('edited')}. Can you really tell?")
+
     def describe(self):
         try:
             n = len(self.prepare())
         except AnalysisError as ex:
             return ex.user_message
-        return f"{n} rounds. Neither model is given an advantage: both always pick their favourite next word."
+        return (f"{n} rounds. Neither model is given an advantage: both always pick their favourite next word. "
+                f"{names_of(self.store).note}").rstrip()
 
     def prepare(self) -> list[str]:
         return check_prompts(self.prompts.toPlainText().splitlines())
@@ -139,7 +156,9 @@ class BlindPage(ExperimentPage):
         if self.current is None:
             self._show_outcome()
             return
-        rounds = self.result.to_play()
+        rounds, names = self.result.to_play(), self.result.names
+        self.question.setText(f"Which reply is from {names.said('edited')}?")
+        self._name_buttons(bool(names.second))
         early = " Stopped early, so there are fewer rounds." if self.result.cancelled else ""
         self.summary.setText(f"Round {rounds.index(self.current) + 1} of {len(rounds)}.{early}")
         self.prompt_text.setText(f"Prompt: {self.current.prompt}")
@@ -173,6 +192,7 @@ class BlindPage(ExperimentPage):
                 r = self.result.rounds[i]
                 prompt.setText(f"{i + 1}. {r.prompt}")
                 note.setText(pick_text(r))
-                names = ("Edited model", "Original model") if r.edited_first else ("Original model", "Edited model")
+                names = [self.result.names.title(role) for role in
+                         (("edited", "original") if r.edited_first else ("original", "edited"))]
                 for side, letter, name, text in zip((pair.first, pair.second), "AB", names, r.replies):
                     side.show_reply(f"Reply {letter} · {name}", text)

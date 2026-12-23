@@ -17,7 +17,7 @@ from . import icons, theme
 from .actions import try_later
 from .blind_view import BlindPage
 from .diff import diff_all
-from .experiment_page import button, retint, text_label
+from .experiment_page import Problem, button, retint, text_label
 from .health_view import HealthPage
 from .influence_view import InfluencePage
 from .jobs import Job
@@ -25,6 +25,7 @@ from .layers_view import LayersPage
 from .lease import StoreBusy
 from .lens_view import LensPage
 from .report import save_report
+from .scoring import AnalysisError
 from .sweep_view import SweepPage
 
 CARDS = [
@@ -35,11 +36,11 @@ CARDS = [
     ("layers", "layers", "Which layers matter most?",
      "Skip each layer in turn to find the ones the model can't do without."),
     ("lens", "ladder", "Watch the answer form",
-     "See each layer's best guess for the next word, and where your edited model leaves the original's path."),
+     "See each layer's best guess for the next word, and where your edits or a second model take another path."),
     ("influence", "highlight", "Which words mattered?",
      "See which of your instructions the answer really depended on, and which ones the AI ignored."),
     ("blind", "blind", "Blind taste test",
-     "Read two replies without names and pick the one from your edited model."),
+     "Read two replies without names and pick the one from your model."),
 ]
 REPORT_FILTERS = "Web page (*.html);;Markdown text (*.md)"
 
@@ -248,7 +249,7 @@ class ExperimentsView(QWidget):
         store = self.store
         self._report = path, self._chat() if self._chat and self.with_chat.isChecked() else None
         self.job = Job(store, "analysis", "The report is being prepared…",
-                       lambda job: diff_all(store, job.report, job.check))
+                       self._measure_changes)
         self.job.done.connect(self._write_report)
         self.job.failed.connect(self._report_failed)
         self.job.stopped.connect(self._report_stopped)
@@ -261,9 +262,18 @@ class ExperimentsView(QWidget):
         self.report_card.set_status("Preparing the report…")
         self._update()
 
+    def _measure_changes(self, job):
+        try:
+            return diff_all(self.store, job.report, job.check, self.store.second)
+        except AnalysisError as ex:  # the second model can't be read any more
+            return Problem(ex.user_message)
+
     def _write_report(self, changes):
         path, chat = self._report
         self._report_stopped()
+        if isinstance(changes, Problem):
+            self.report_card.set_status(changes.text)
+            return
         try:
             save_report(path, self.store, {**self.results(), "changes": changes}, chat)
         except OSError as ex:

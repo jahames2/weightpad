@@ -17,6 +17,7 @@ from .experiment_page import ChipRow, ExperimentPage, ReplyPair, text_label
 from .influence import (HARDLY, INSTRUCTIONS, QUESTION, SENTENCES, WORDS, InfluenceResult, change_text,
                         estimate_seconds, finding, measure, quoted, share_text, split)
 from .lens_view import TextBox
+from .reference import names_of
 from .scoring import AnalysisError, cant_score
 
 EXAMPLE_INSTRUCTIONS = "You work in a shoe shop. Always answer in French. Keep it short. The shop closes at six."
@@ -24,7 +25,6 @@ EXAMPLE_QUESTION = "When does the shop close?"
 FILL = 120          # 0-255, the shade of a part the answer depends on completely; words stay easy to read on it
 MIDDLE = 28         # px between the two models
 COLUMN = 38         # letters; with less room for each model, they go below each other
-NAMES = {"original": "Original model", "edited": "Edited model"}
 HEADS = {INSTRUCTIONS: "Instructions", QUESTION: "Question"}
 NEW_LINE = "\u2028"  # a new line inside one QTextLayout
 
@@ -51,7 +51,8 @@ class ShadedText(Chart):
         return len(self.result.parts) if self.result else 0
 
     def details(self, i):
-        rows = [(role, "broken" if side.broken else change_text(side.share(i)), NAMES[role])
+        rows = [(role, "broken" if side.broken else change_text(side.share(i)),
+                 self.result.names.title(role))
                 for role, side in self.result.sides]
         return f"Without {quoted(self.result.parts[i])}, the answer is", rows
 
@@ -175,7 +176,8 @@ class ShadedText(Chart):
             p.setFont(self._font(smaller=1))
             p.setPen(theme.color(c.role))
             _text(p, QRectF(c.x, c.name, c.width, small.height()), Qt.AlignLeft | Qt.AlignVCenter,
-                  small.elidedText(NAMES[c.role] + (" (broken)" if c.side.broken else ""), Qt.ElideRight, c.width))
+                  small.elidedText(self.result.names.title(c.role) + (" (broken)" if c.side.broken else ""),
+                                   Qt.ElideRight, c.width))
             for i, boxes in enumerate(c.rects):
                 share = c.side.share(i)
                 for r in boxes:
@@ -247,9 +249,11 @@ class InfluencePage(ExperimentPage):
     TITLE = "Which words mattered?"
     LEAD = ("Did the AI follow your instruction, or ignore it? The model answers your question. Then one part of your "
             "text is left out at a time, to see how much less likely the same answer becomes. The stronger the shade "
-            "of a part, the more the answer depended on it. After an edit you see both models side by side.")
+            "of a part, the more the answer depended on it. After an edit, or with a second model, you see both models "
+            "side by side.")
     START = "Find out"
     REASON = "The model is being tested with parts of your text left out…"
+    COMPARES = True
 
     def __init__(self, store, parent=None):
         super().__init__(store, parent)
@@ -286,7 +290,10 @@ class InfluencePage(ExperimentPage):
             count = len(split(*self.prepare()))
         except AnalysisError as ex:
             return ex.user_message
-        text = f"{count} {level} will be left out, one at a time."
+        text, names = f"{count} {level} will be left out, one at a time.", names_of(self.store)
+        if names.second:
+            return (f"{text} {names.start('original')} and {names.said('edited')} are each tested on their own answer. "
+                    f"{names.note}").rstrip()
         if any(self.store.is_changed(name) for name in self.store.edited_names()):
             return f"{text} The original and your edited model are each tested on their own answer."
         return f"{text} You haven't changed any numbers yet, so you will see the original model on its own."
@@ -319,7 +326,7 @@ class InfluencePage(ExperimentPage):
         self.finding.setText(finding(r))
         self.shaded.set_result(r)
         for card, (role, side) in zip((self.replies.first, self.replies.second), r.sides):
-            title = "The answer" if len(r.sides) == 1 and role == "original" else f"{NAMES[role]}'s answer"
+            title = "The answer" if len(r.sides) == 1 and role == "original" else r.names.answer(role)
             card.show_reply(title + (" (its beginning)" if side.cut else ""), _shown(side))
         self.replies.second.setVisible(len(r.sides) > 1)
         self.hint.setText(hint_text(r))
@@ -340,7 +347,7 @@ def hint_text(result: InfluenceResult) -> str:
     text = ("80% means: without this part, each piece of the same answer is on average 80% less likely. A minus or a "
             "dotted line means that the answer is likelier without it. ")
     if len(result.sides) > 1:
-        text += "Each model is tested on its own answer. "
+        text += "Each model is tested on its own answer. " + (f"{result.names.note} " if result.names.note else "")
     if result.level == WORDS:
         text += "Leaving out a single word can also just garble the sentence, so small words sometimes count a lot. "
     return text + ("Two parts that say the same can both stay pale, because one of them is enough. This shows what the "

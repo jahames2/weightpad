@@ -248,6 +248,8 @@ def test_the_report_names_both(pair, qapp):
                   "How mine differs from other", "| After layer | other | mine |  |", "Chat with other",
                   "measured before the latest edits", "**other: the answer", "> **mine**"):
         assert words in text, words
+    sizes = [float(line.split(" | ")[3].rstrip("%")) for line in text.splitlines() if ".weight | " in line]
+    assert len(sizes) == 15 and sizes == sorted(sizes, reverse=True)
     assert "Edited model" not in text and "Original model" not in text
     s.set_second(None)
     text = build_markdown(s, results)

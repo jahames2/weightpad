@@ -33,6 +33,7 @@ from .blind_view import pick_text
 from .charts import BarChart, Chart, LineChart
 from .confidence import percent
 from .diff import diff_all
+from .diff_view import size_text, strength
 from .edits import describe
 from .experiment_page import CONFUSION, score_text
 from .grid_view import friendly_name
@@ -98,9 +99,10 @@ def _png(chart: Chart, palette: str) -> str:
 def _content(store, results: dict, chat) -> list[tuple]:
     """The report as a list of blocks, which both formats know how to write."""
     changes = results.get("changes")
-    changes = diff_all(store, second=store.second) if changes is None else changes
-    names = names_of(store)
-    changed = sorted((c for c in changes if c.changed), key=lambda c: c.percent, reverse=True)
+    changes, names = diff_all(store, second=store.second) if changes is None else changes, names_of(store)
+    # training moves nearly every number, so there the size of the change tells more than how many there are
+    changed = sorted((c for c in changes if c.changed), key=strength if names.second else lambda c: c.percent,
+                     reverse=True)
     total, touched = sum(c.count for c in changes), sum(c.changed for c in changes)
     active = [e for e in store.edits if not e.get("off")]
     differ = "different from the second model" if names.second else "changed"
@@ -148,11 +150,17 @@ def _changes(changed: list, names: Names) -> list[tuple]:
         return [*out, ("text", f"No number differs from {names.said('original')}.")]
     if names.second:
         out.append(("text", f"How {names.said('edited')} differs from {names.said('original')}:"))
-    rows = [(friendly_name(c.name), c.name, f"{c.changed:,}", _percent(c.changed, c.count),
+    rows = [(friendly_name(c.name), c.name, f"{c.changed:,}",
+             size_text(c) if names.second else _percent(c.changed, c.count),
              "broken" if c.largest is None else show(c.largest)) for c in changed[:MOST_ROWS]]
-    out.append(("table", ("Part", "Tensor", "Numbers changed", "Share", "Largest change"), rows))
+    out.append(("table", ("Part", "Tensor", "Numbers changed", "Size of change" if names.second else "Share",
+                          "Largest change"), rows))
     if len(changed) > MOST_ROWS:
-        out.append(("text", f"And {len(changed) - MOST_ROWS:,} more tensors with smaller shares."))
+        out.append(("text", f"And {len(changed) - MOST_ROWS:,} more tensors with smaller "
+                            f"{'changes' if names.second else 'shares'}."))
+    if names.second:
+        out.append(("small", "Size of change: all changes in the table together, next to the size of the numbers in "
+                             f"{names.said('original')}."))
     return out
 
 
@@ -311,6 +319,7 @@ li {{ margin-bottom: 4px; }}
 .table {{ overflow-x: auto; margin: 0 0 16px; }}
 table {{ width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }}
 th, td {{ padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }}
+td:nth-child(n+3) {{ overflow-wrap: normal; }}
 th {{ color: var(--muted); font-weight: 600; }}
 img {{ display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }}
 img.dark {{ display: none; }}

@@ -9,6 +9,7 @@ until the model changes; when only the edits or the second model changed, a quie
 from __future__ import annotations
 
 import math
+import re
 import time
 import weakref
 
@@ -54,6 +55,11 @@ def score_text(value: float) -> str:
 def fingerprint(store) -> str:
     """The same for edit lists that give the same numbers: names and switched-off edits play no part."""
     return store.weights_key
+
+
+def breakable(text: str) -> str:
+    """Damaged models write endless words. A label can't wrap those, so it gets invisible places to do it."""
+    return re.sub(r"\S{25,}", lambda m: "\u200b".join(re.findall(r".{1,12}", m[0])), text)
 
 
 # ----------------------------------------------------------------------------- widgets
@@ -191,7 +197,7 @@ class ReplyCard(QFrame):
                                   else "The model wrote nothing.")
         self.body.setProperty("role", None if text else "muted")
         theme.repolish(self.body)
-        self.body.setText(said)
+        self.body.setText(breakable(said))
 
 
 class ReplyPair(QWidget):

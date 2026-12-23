@@ -9,6 +9,7 @@
 # Always "python -m pip", never .venv/bin/pip: scripts in .venv/bin stop working when the folder moves.
 set -u
 
+export WEIGHTPAD_STARTED_IN=$PWD   # for the names of files that are typed after ./run.sh
 script=$0
 while [ -L "$script" ]; do   # started through a link; older Macs have no "readlink -f"
   link=$(readlink -- "$script")
@@ -45,6 +46,8 @@ WeightPad: open a small AI model, edit its numbers and chat with the result.
   ./run.sh                    start WeightPad (the first time, install what it needs)
   ./run.sh --install-desktop  add WeightPad to your app menu (only for you, no admin rights)
   ./run.sh --remove-desktop   remove it from your app menu again
+  ./run.sh check --help       ask a model your own questions, without the window
+  ./run.sh health --help      look for broken numbers in a model, without the window
   ./run.sh --help             show this help
 
 Anything else you type after ./run.sh is passed on to the app.

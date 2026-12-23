@@ -15,8 +15,8 @@ are"), the style and the full test instructions. Read only the files the task ne
 ## How it is built
 
 - The engine has no Qt: `model_store`, `edits`, `history`, `diff`, `stats`, `scoring`, `sweep`, `importance`, `lens`,
-  `influence`, `confidence`, `health`, `reference`, `prompting`, `models`, `saving`, `gguf_export`, `preset_io`,
-  `agent_tools`. Keep it that way.
+  `influence`, `confidence`, `health`, `checks`, `terminal`, `reference`, `prompting`, `models`, `saving`,
+  `gguf_export`, `preset_io`, `agent_tools`. Keep it that way.
 - `ModelStore.trial()` tries edits and puts everything back. `original_weights()` swaps the original numbers in.
   `second_weights()` does the same with a second model's (`reference.py`), and `compared_weights()` picks the right one.
 - What compares two models takes both names from `names_of()`, and its page sets `COMPARES`. Undo, the marks on changed

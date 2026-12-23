@@ -1,0 +1,53 @@
+# Runs WeightPad on a Mac from Codemagic, because GitHub often has none free (see .github/workflows/mac.yml).
+# Started by hand only: the free plan has 250 minutes a month, and one run takes perhaps 30.
+#
+# Every step may fail without stopping the rest, so that one run shows everything that is wrong. The last step says
+# what failed, and mac-results.zip has the pictures and the full output.
+workflows:
+  mac:
+    name: WeightPad on a Mac
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        PIP_DISABLE_PIP_VERSION_CHECK: "1"
+        PYTHONUTF8: "1"
+        RESULTS: /tmp/mac-results
+      xcode: latest
+    scripts:
+      - name: Set up from nothing and start it
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          mkdir -p "$RESULTS"
+          tools/start_on_mac.sh "$RESULTS" || { echo "Starting it" >>"$RESULTS/failed.txt"; exit 1; }
+      - name: Install WeightPad for the tests
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          set -o pipefail
+          { python3 -m venv /tmp/env && /tmp/env/bin/python -m pip install -e ".[test,agents]" -c constraints.txt; } 2>&1 |
+            tee "$RESULTS/install.log" || { echo "Installing it for the tests" >>"$RESULTS/failed.txt"; exit 1; }
+      - name: Run the tests, each file on its own
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          set -o pipefail
+          QT_QPA_PLATFORM=offscreen /tmp/env/bin/python tools/run_tests.py -j 3 2>&1 | tee "$RESULTS/tests.log" ||
+            { echo "The tests" >>"$RESULTS/failed.txt"; exit 1; }
+      - name: Use it with a real model, on the real screen
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          set -o pipefail
+          { /tmp/env/bin/python -c 'from weightpad.models import DEFAULT_MODEL as m; from huggingface_hub import snapshot_download as get; get(m)' &&
+            /tmp/env/bin/python tools/smoke_app.py --picture "$RESULTS/window.png"; } 2>&1 | tee "$RESULTS/real-model.log" ||
+            { echo "Using it with a real model" >>"$RESULTS/failed.txt"; exit 1; }
+      - name: What failed
+        script: |
+          #!/bin/bash
+          (cd "$RESULTS" && zip -qr "$CM_BUILD_DIR/mac-results.zip" .)
+          if [ -s "$RESULTS/failed.txt" ]; then echo "These failed:"; cat "$RESULTS/failed.txt"
+          else echo "Everything worked."; fi
+    artifacts:
+      - mac-results.zip

@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: [.github/workflows/mac.yml, run.sh, WeightPad.command]
+    paths: [.github/workflows/mac.yml, run.sh, WeightPad.command, tools/start_on_mac.sh]
   schedule:
     - cron: "41 2,8,14,20 * * *"
   workflow_dispatch:
@@ -86,28 +86,12 @@ jobs:
             requirements.txt
             constraints.txt
       - name: Set up from nothing and start it, with the old Bash that Macs come with
-        run: |
-          mkdir -p "$RUNNER_TEMP/a folder with spaces"
-          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/a folder with spaces"
-          cd "$RUNNER_TEMP/a folder with spaces"
-          ./WeightPad.command >"$RUNNER_TEMP/log" 2>&1 &
-          started=$!
-          for _ in $(seq 1 900); do
-            sleep 1
-            if grep -q "WeightPad is ready" "$RUNNER_TEMP/log" || ! kill -0 "$started"; then break; fi
-          done
-          sleep 40
-          cat "$RUNNER_TEMP/log"
-          screencapture -x "$RUNNER_TEMP/mac.png" || true
-          if ! grep -q "WeightPad is ready" "$RUNNER_TEMP/log" || ! kill "$started"; then
-            echo "::error::It didn't start or didn't stay open.%0A$(tail -n 40 "$RUNNER_TEMP/log" | awk '{printf "%s%%0A", $0}')"
-            exit 1
-          fi
+        run: tools/start_on_mac.sh "$RUNNER_TEMP/results"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: mac-screen
-          path: ${{ runner.temp }}/mac.png
+          path: ${{ runner.temp }}/results
       - name: Install WeightPad for the tests
         if: ${{ !cancelled() }}
         run: |

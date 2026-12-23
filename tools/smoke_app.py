@@ -5,6 +5,8 @@
 Usage (from the project root; loads ~2 GB, takes a few minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/smoke_app.py
 
+With `--picture FILE` it also saves a picture of the window after the first answer.
+
 Uses a temporary folder in ~/.cache (deleted afterwards) as XDG_DATA_HOME so your real presets are never touched, and answers every
 dialog automatically. Prints PASS/FAIL per check and exits non-zero on any failure.
 """
@@ -97,6 +99,9 @@ def run(w, app):
     w.chat.max_tokens.setValue(30)
     base = ask(w, "What is the capital of France?")["edited"]
     check("chat answers", "Paris" in base, base.splitlines()[-1][:60])
+    if "--picture" in sys.argv:
+        settle(1)
+        check("picture saved", w.grab().save(sys.argv[sys.argv.index("--picture") + 1]))
 
     # grid
     name = "model.layers.0.mlp.down_proj.weight"

@@ -227,6 +227,7 @@ class ChangesTable(QTableView):
     opened = Signal(str)  # Enter or a double-click
 
     NAME_LETTERS = 24  # when the name would get less room than this, other columns make way
+    NAME_LEAST = 80    # px; what it keeps beside the size of the change, however wide the letters are
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -267,6 +268,7 @@ class ChangesTable(QTableView):
             room -= width
             self.setColumnHidden(column, room < 0 and column != SIZE)
             self.setColumnWidth(column, width)
+        self.setMinimumWidth(self.NAME_LEAST + self.columnWidth(SIZE) + self.width() - self.viewport().width())
 
     def _option(self):
         option = QStyleOptionViewItem()

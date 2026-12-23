@@ -11,19 +11,23 @@ from PySide6.QtGui import QImage
 from test_sweep import DOWN, UP
 
 from weightpad import report, theme
+from weightpad.blend import BlendResult, Stop
 from weightpad.blind_test import FIRST, BlindTest, Round
 from weightpad.checks import Answer, Check, ChecksResult, Outcome
 from weightpad.health import Change, HealthResult, TableCheck
 from weightpad.importance import layer_importance
 from weightpad.influence import InfluenceResult, Part, Side
 from weightpad.lens import Guess, LensResult, Rung
+from weightpad.reference import Names
 from weightpad.report import build_markdown, build_report, private, save_report
+from weightpad.scoring import Score
 from weightpad.sweep import sweep
 
 TEXTS = ["The cat sat on the mat.", "Rain fell all day."]
 NASTY = "<script>alert(1)</script> [x](http://evil.example/a) www.evil.example `|*_ \"'&\n# big\n1. one\n- two"
 LADDER = [Rung(0, [Guess(1, NASTY, 0.5)], [Guess(1, NASTY, 0.5)]), Rung(1, [Guess(1, "a", 0.5)], [Guess(2, "b", 0.5)]),
           Rung(2, [Guess(1, "a", 0.5)], [])]
+BLEND_NAMES = Names(said_edited=NASTY)
 
 
 class Page(HTMLParser):
@@ -58,6 +62,9 @@ def results(qapp, chat_store):
                                            Answer("fine", True)),
                                    Outcome(Check("Hm?", "says", ["a"]), Answer("", False, "Broken.", True),
                                            Answer("b", False, "No."))], 2),
+           "blend": BlendResult([Check(NASTY, "says", ["a"])], 5, [
+               Stop(0.0, Score(9.0, 2.2, 5, "", False, False), [Answer("a", True)]),
+               Stop(1.0, Score(None, None, 5, "", False, True), [Answer("", False, "Broken.", True)])], names=BLEND_NAMES),
            "influence": InfluenceResult(NASTY, "Who?", "sentences",
                                         [Part("instructions", 0, 3, NASTY), Part("question", 0, 4, "Who?")],
                                         Side(NASTY, drops=[1.8, -0.4]), Side("", cut=True, drops=[0.0, float("nan")])),
@@ -76,7 +83,7 @@ def test_web_page(chat_store, results):
     assert not page.open and not {"script", "a", "link", "iframe", "form"} & set(page.tags)
     assert all(k not in ("href", "onclick", "onload") for k, _v in page.attrs)
     sources = [v for k, v in page.attrs if k == "src"]
-    assert len(sources) == 6 and all(s.startswith("data:image/png;base64,") for s in sources)
+    assert len(sources) == 8 and all(s.startswith("data:image/png;base64,") for s in sources)
     for s in sources:
         assert QImage.fromData(base64.b64decode(s.partition(",")[2])).width() == 2 * report.CHART_SIZE[0]
     assert sources[0] != sources[1]  # one for light, one for dark
@@ -100,7 +107,7 @@ def test_markdown(chat_store, results):
     plain = re.sub(r"\(data:image/png;base64,[A-Za-z0-9+/=]+\)", "", text)
     assert "<script" not in plain.replace("\\<", "") and not re.search(r"(?<!\\)\[x", plain)
     assert "http://" not in plain and "www.evil" not in plain and "secret-folder" not in text
-    assert text.count("](data:image/png;base64,") == 3
+    assert text.count("](data:image/png;base64,") == 4
     rows = [line for line in plain.splitlines() if line.startswith("|")]
     assert rows and all(len(re.findall(r"(?<!\\)\|", r)) in (3, 4, 5, 6) for r in rows)
     assert "> \\# big" in plain and "> 1\\. one" in plain and "> \\- two" in plain

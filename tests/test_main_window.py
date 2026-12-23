@@ -6,6 +6,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
 from weightpad import system, theme
+from weightpad.checks import Check, CheckList
 
 from conftest import build_model
 from window_helpers import fresh_theme_bus
@@ -162,8 +163,8 @@ def test_qapp_exists(qapp):
 def test_everything_waits_for_the_running_job_and_says_why(window):
     load_tiny(window)
     looking = {"go_to_cell", "next_edit", "previous_edit",  # moving around never needs the model
-               "experiment_checks", "experiment_sweep", "experiment_layers", "experiment_lens", "experiment_influence",
-               "experiment_blind"}
+               "experiment_checks", "experiment_blend", "experiment_sweep", "experiment_layers", "experiment_lens",
+               "experiment_influence", "experiment_blind"}
     ruled = [c for c in window.commands if c.rule and c.id not in looking]
     assert len(ruled) >= 14
     for kind, reason in (("chat", "A reply is being written"), ("load", "A model is being opened"),
@@ -323,9 +324,18 @@ def test_experiments_and_the_report_have_commands(window, monkeypatch):
     load_tiny(window)
     asked = []
     monkeypatch.setattr(window.experiments, "save_report", lambda: asked.append(1))
-    for key in ("health", "checks", "sweep", "layers", "lens", "influence", "blind"):
+    for key in ("health", "checks", "blend", "sweep", "layers", "lens", "influence", "blind"):
         window.commands[f"experiment_{key}"].action.trigger()
         assert window.experiments.stack.currentWidget() is window.experiments.pages[key]
+    asked_second = []
+    monkeypatch.setattr(window.a_compare_with, "trigger", lambda: asked_second.append(1))
+    window.experiments.pages["blend"].second_button.click()
+    assert asked_second == [1]
+    window.experiments.pages["blend"].questions_button.click()
+    page = window.experiments.pages["checks"]
+    assert window.experiments.stack.currentWidget() is page
+    page.show_list(CheckList([Check("Mine?", "says", ["yes"])]))
+    assert window.experiments.pages["blend"].questions() == page.wanted()
     window.a_report.trigger()
     assert asked == [1] and window.experiments.stack.currentIndex() == 0
 

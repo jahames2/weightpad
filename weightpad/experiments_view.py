@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLab
 
 from . import icons, theme
 from .actions import try_later
+from .blend_view import BlendPage
 from .blind_view import BlindPage
 from .checks_view import ChecksPage
 from .diff import diff_all
@@ -34,6 +35,8 @@ CARDS = [
      "Find broken numbers in any model, and see how much its training really changed."),
     ("checks", "checks", "Your own checks",
      "Write questions and what a good reply says, and see which ones your model passes."),
+    ("blend", "blend", "Blend two models",
+     "Slide between your model and a second one, and see what each mix wins and loses."),
     ("sweep", "chart", "How much can it take?",
      "Make one change stronger step by step and watch when the model starts to struggle."),
     ("layers", "layers", "Which layers matter most?",
@@ -100,6 +103,7 @@ class ExperimentsView(QWidget):
     edit_requested = Signal(dict)
     open_tensor = Signal(str)
     scores_changed = Signal(object)  # {layer number: how much worse without it, None if broken}
+    second_wanted = Signal()       # the user wants to choose a second model
     edits_replaced = Signal()      # rare: a run couldn't put the user's edits back, so every view must refresh
 
     def __init__(self, store, chat=None, parent=None):
@@ -108,8 +112,8 @@ class ExperimentsView(QWidget):
         self.locked: str | None = None
         self.job: Job | None = None  # collects what a report needs
         self._report: tuple = ()
-        self.pages = {"health": HealthPage(store), "checks": ChecksPage(store), "sweep": SweepPage(store),
-                      "layers": LayersPage(store), "lens": LensPage(store), "influence": InfluencePage(store),
+        self.pages = {"health": HealthPage(store), "checks": ChecksPage(store), "blend": BlendPage(store),
+                      "sweep": SweepPage(store), "layers": LayersPage(store), "lens": LensPage(store), "influence": InfluencePage(store),
                       "blind": BlindPage(store)}
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_landing())
@@ -120,6 +124,9 @@ class ExperimentsView(QWidget):
             page.open_tensor.connect(self.open_tensor)
             page.edits_replaced.connect(self.edits_replaced)
             page.status_changed.connect(self._update)
+        self.pages["blend"].questions = self.pages["checks"].wanted
+        self.pages["blend"].questions_wanted.connect(self._open_checks)
+        self.pages["blend"].second_wanted.connect(self.second_wanted)
         self.pages["layers"].scores_changed.connect(self.scores_changed)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -141,6 +148,7 @@ class ExperimentsView(QWidget):
             lay.addWidget(self.cards[key])
         self.cards["health"].button.clicked.connect(self._open_health)
         self.cards["checks"].button.clicked.connect(self._open_checks)
+        self.cards["blend"].button.clicked.connect(self._open_blend)
         self.cards["sweep"].button.clicked.connect(self._open_sweep)
         self.cards["layers"].button.clicked.connect(self._open_layers)
         self.cards["lens"].button.clicked.connect(self._open_lens)
@@ -181,7 +189,7 @@ class ExperimentsView(QWidget):
 
     # --- moving around
     def open_experiment(self, key: str):
-        """Show the page of "health", "checks", "sweep", "layers", "lens", "influence" or "blind"."""
+        """Show the page of "health", "checks", "blend", "sweep", "layers", "lens", "influence" or "blind"."""
         self.stack.setCurrentWidget(self.pages[key])
         self.pages[key].back_button.setFocus()
 
@@ -197,6 +205,9 @@ class ExperimentsView(QWidget):
 
     def _open_checks(self):
         self.open_experiment("checks")
+
+    def _open_blend(self):
+        self.open_experiment("blend")
 
     def _open_sweep(self):
         self.open_experiment("sweep")

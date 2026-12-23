@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Copyright (C) 2026 jahames
+     The page people can try without installing anything. recordings.js comes from tools/record_browser_page.py.
+     It loads nothing from other sites. The colours are those of weightpad/theme.py; tests/test_web_page.py checks both. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break an AI in your browser</title>
+<meta name="description" content="Delete some of a real AI's numbers and read what it says next. Nothing to install.">
+<meta property="og:title" content="Break an AI in your browser">
+<meta property="og:description" content="Delete some of a real AI's numbers and read what it says next. Nothing to install.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jahames2.github.io/weightpad/">
+<meta property="og:image" content="https://jahames2.github.io/weightpad/screenshots/browser.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f4f8, #121218);
+  --surface: light-dark(#ffffff, #1a1a24);
+  --surface_alt: light-dark(#ebebf2, #22222f);
+  --raised: light-dark(#e4e4ee, #2a2a3a);
+  --border: light-dark(#c9c9d8, #34344a);
+  --text: light-dark(#1c1c28, #e6e6f0);
+  --muted: light-dark(#55556a, #a0a0b4);
+  --brand: light-dark(#f08c3a, #f08c3a);
+  --brand_text: light-dark(#1a1108, #1a1108);
+  --accent: light-dark(#1f5fae, #6cacf0);
+  --selection: light-dark(#cfe1f8, #203853);
+  --edited: light-dark(#8a2fae, #d29be8);
+  --original: light-dark(#854d00, #e0b070);
+  --positive: light-dark(#e07020, #f08c3a);
+  --negative: light-dark(#2f6fd0, #4a90e2);
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; }
+header, main, footer { max-width: 1160px; margin: 0 auto; padding: 0 max(16px, 3vw); }
+header { display: flex; align-items: center; gap: 10px; padding-top: 16px; padding-bottom: 16px; }
+header img { width: 32px; height: 32px; }
+header a { margin-left: auto; }
+a { color: var(--accent); }
+h1 { font-size: clamp(32px, 5.4vw, 52px); line-height: 1.05; letter-spacing: -.02em; margin: 12px 0 12px; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.2; margin: 0 0 12px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.lead { font-size: 18px; color: var(--muted); }
+button, .button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 14px; min-height: 44px; cursor: pointer; }
+button:hover { background: var(--raised); }
+button[aria-pressed=true] { background: var(--selection); border-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.button { display: inline-block; background: var(--brand); color: var(--brand_text); border-color: var(--brand);
+  font-weight: 650; text-decoration: none; }
+.tool { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin: 28px 0 56px; }
+#questions { grid-column: 1 / -1; }
+.tool > section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: clamp(14px, 2vw, 22px); display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ways button { padding: 9px 6px; line-height: 1.25; }
+#grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+#grid button { padding: 0; min-height: 42px; border-radius: 5px; border-color: transparent; position: relative;
+  font-size: 13px; font-variant-numeric: tabular-nums; }
+#grid button:disabled { cursor: default; color: inherit; }
+#grid button.tried { border-color: var(--muted); }
+#grid button.gone { background: var(--surface_alt) !important; color: var(--edited); font-weight: 700; }
+#grid button.gone::after { content: ""; position: absolute; top: 0; right: 0; border: 5px solid var(--edited);
+  border-left-color: transparent; border-bottom-color: transparent; border-top-right-radius: 4px; }
+.small { font-size: 14px; color: var(--muted); }
+.big { font-size: 22px; font-weight: 700; line-height: 1.25; }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.ends { display: flex; justify-content: space-between; margin-top: -8px; }
+.answer { background: var(--surface_alt); border-radius: 12px; padding: 14px 16px; border: 1px solid transparent; }
+.answer p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 6px; }
+.answer h3 { font-size: 14px; }
+#edited { border-color: var(--edited); min-height: 210px; }
+#edited h3 { color: var(--edited); }
+#edited p.said { font-size: 18px; }
+#before h3 { color: var(--original); }
+[hidden] { display: none !important; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-bottom: 56px; }
+.facts strong { display: block; font-size: 34px; line-height: 1.1; margin-bottom: 8px; }
+.more { display: grid; gap: 14px; margin-bottom: 56px; }
+footer { border-top: 1px solid var(--border); padding-top: 20px; padding-bottom: 32px; }
+@media (max-width: 760px) {
+  .tool, .facts { grid-template-columns: minmax(0, 1fr); }
+  .tool { gap: 12px; margin-top: 20px; }
+  #edited { min-height: 170px; }
+  #grid button { font-size: 11px; }
+  #questions button { padding: 6px 10px; font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt=""><strong>WeightPad</strong>
+  <a href="https://github.com/jahames2/weightpad">See it on GitHub</a>
+</header>
+<main>
+  <h1>Break an AI in your browser</h1>
+  <p class="lead">An AI is a big pile of numbers. Delete some of them and read what it says next.
+    Every answer here was recorded from a real model with 494 million numbers.</p>
+  <noscript><p>This page needs JavaScript to show the recorded answers. Please turn it on, then load the page again.</p></noscript>
+
+  <div class="tool">
+    <div class="row" id="questions" role="group" aria-label="What to ask"></div>
+    <section aria-label="Delete numbers">
+      <div class="ways" id="ways" role="group" aria-label="Which numbers to delete">
+        <button data-way="random">Random numbers</button>
+        <button data-way="smallest">The smallest numbers</button>
+        <button data-way="one">Just one number</button>
+      </div>
+      <p id="hint"></p>
+      <div id="grid" role="group" aria-label="48 of the model's numbers"></div>
+      <p class="small">48 of the model's real numbers. Orange is above zero, blue is below, and stronger colours are
+        bigger numbers. Purple marks a deleted one, which is now 0.</p>
+      <div id="slide">
+        <label class="big" for="share" id="amount"></label>
+        <input type="range" id="share" min="0" value="0" step="1">
+        <div class="ends small"><span>Nothing deleted</span><span id="most"></span></div>
+      </div>
+    </section>
+    <section aria-label="What the model says">
+      <div class="answer" id="edited">
+        <h3>With your changes</h3>
+        <div aria-live="polite"><p class="said" dir="auto"></p><p class="small" id="state"></p></div>
+      </div>
+      <div class="answer" id="before"><h3>The original</h3><p class="said" dir="auto"></p></div>
+      <div class="row">
+        <button id="repair">Repair it</button>
+        <button id="copy">Copy a link to this</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="facts">
+    <p><strong>30%</strong>With the smallest 30% of its numbers deleted, the model still knows the capital of France.
+      <a href="#smallest-3-0">See its answer</a></p>
+    <p><strong>4%</strong>With a random 4% deleted, it answers the same English question in Chinese, and never says
+      Paris. <a href="#random-5-0">See its answer</a></p>
+    <p><strong>1 number</strong>A single number can do it too. It is one of the 48 in the table above.
+      <a href="#one-0-0">Try to find it</a></p>
+  </div>
+
+  <div class="more">
+    <h2>Now break one yourself</h2>
+    <p>This page only plays back recordings. In WeightPad you open a real model on your own computer, change any number
+      you like, ask it anything, and see its answer next to the original's. You can undo every change. It is free, open
+      source, and needs no graphics card, account or coding.</p>
+    <p><a class="button" href="https://github.com/jahames2/weightpad#quick-start">Get WeightPad</a></p>
+  </div>
+  <div class="more">
+    <h2>How the answers were recorded</h2>
+    <p>The model is Qwen2.5 0.5B Instruct. For every step, WeightPad deleted the numbers, asked all four questions, and
+      wrote down each answer as it came, good or bad. The model always picked its favourite next word, so luck played no
+      part. An answer that ends with “…” was cut off after 60 word pieces.</p>
+    <p>“Random” and “smallest” take the same share of every table in the model, except for the few numbers that keep the
+      others in balance. The random ones come from a single draw, and another draw would give other answers. “Confused”
+      compares how badly the model guesses the next word in a few short texts with how it did before.</p>
+    <p><a href="https://github.com/jahames2/weightpad/blob/main/tools/record_browser_page.py">The script that recorded
+      them</a> is in the project, so you can check all of it.</p>
+  </div>
+</main>
+<footer class="small">WeightPad is free software under the AGPL. This page doesn't track you and loads nothing from other
+  sites.</footer>
+<script src="recordings.js"></script>
+<script>
+{
+  const R = window.RECORDINGS, $ = id => document.getElementById(id);
+  const HINTS = {
+    random: "Drag the slider to delete numbers at random, all over the model.",
+    smallest: "Drag the slider to delete the numbers closest to zero, all over the model.",
+    one: "One of these 48 numbers holds the model together. Click a number to delete only that one.",
+  };
+  const now = { way: "random", at: 0, question: 0 };  // at: the slider's step, or for one number its place plus 1
+  const phone = window.matchMedia("(max-width: 520px)");  // there, −0.019 becomes −.019 to fit
+  const tried = new Set();
+  const recording = () => now.at ? R[now.way][now.at - 1] : null;
+  const percent = share => `${+(share * 100).toFixed(1)}%`;
+
+  // The same words as confusion_change() in weightpad/scoring.py.
+  function confusion(loss) {
+    if (loss === null) return "breaks down completely";
+    const times = Math.exp(loss - R.original.loss), more = Math.round(Math.abs(times - 1) * 100);
+    if (times >= 1000) return "is more than 1,000 times as confused";
+    if (times >= 2) return `is ${times.toFixed(times >= 9.95 ? 0 : 1)} times as confused`;
+    return more ? `is ${more}% ${times > 1 ? "more" : "less"} confused` : "is just as sure as before";
+  }
+
+  function count(share) {
+    const n = share * R.total / 1e6;
+    return `${n < 10 ? n.toFixed(1) : Math.round(n)} million`;
+  }
+
+  function show() {
+    if (now.way === "one" && now.at) tried.add(now.at - 1);
+    const r = recording(), one = now.way === "one";
+    const gone = new Set(!r ? [] : one ? [now.at - 1] : r.gone);
+    for (const b of $("ways").children) b.setAttribute("aria-pressed", b.dataset.way === now.way);
+    [...$("questions").children].forEach((b, i) => b.setAttribute("aria-pressed", i === now.question));
+    $("hint").textContent = HINTS[now.way];
+    [...$("grid").children].forEach((b, i) => {
+      b.disabled = !one;
+      b.className = (gone.has(i) ? "gone" : "") + (one && tried.has(i) ? " tried" : "");
+      const text = R.numbers[i].toFixed(3).replace("-", "−");
+      b.textContent = gone.has(i) ? "0" : phone.matches ? text.replace("0.", ".") : text;
+      b.setAttribute("aria-label", gone.has(i) ? `${R.numbers[i]}, deleted` : `${R.numbers[i]}`);
+    });
+    $("slide").hidden = one;
+    if (!one) {
+      const amount = r ? `${percent(r.share)} deleted, ${count(r.share)} numbers` : "Nothing deleted yet";
+      $("amount").textContent = amount;
+      $("share").max = R[now.way].length;
+      $("share").value = now.at;
+      $("share").setAttribute("aria-valuetext", amount);
+      $("most").textContent = percent(R[now.way].at(-1).share);
+    }
+    const before = R.original.replies[now.question], said = r ? r.replies[now.question] : before;
+    const answer = $("edited").querySelector(".said");
+    answer.textContent = said || "It said nothing at all.";
+    answer.style.fontStyle = said ? "" : "italic";
+    $("before").querySelector(".said").textContent = before;
+    let state = "Nothing is deleted, so both answers are the same.";
+    if (r) state = (said === before ? "Word for word the same answer. " : "") + `The model ${confusion(r.loss)}.`;
+    if (r && one && r.loss - R.original.loss > Math.log(2)) state = `You found it: 1 number out of 494 million. ${state}`;
+    $("state").textContent = state;
+    $("repair").disabled = !r;
+    $("copy").textContent = "Copy a link to this";
+  }
+
+  function change(what) {
+    Object.assign(now, what);
+    show();
+    history.replaceState(null, "", now.at || now.question ? `#${now.way}-${now.at}-${now.question}` : location.pathname);
+  }
+
+  function open() {  // a link someone shared
+    const [, way, at, question] = location.hash.match(/^#(random|smallest|one)-(\d+)-(\d+)$/) || [];
+    if (way && at <= R[way].length && question < R.questions.length) Object.assign(now, { way, at: +at, question: +question });
+    show();
+  }
+
+  for (const [i, x] of R.numbers.entries()) {
+    const b = document.createElement("button"), strength = Math.min(1, Math.abs(x) / (4 * R.typical)) * 55;
+    b.style.background = `color-mix(in srgb, var(--${x > 0 ? "positive" : "negative"}) ${strength}%, var(--surface))`;
+    b.onclick = () => change({ at: i + 1 });
+    $("grid").append(b);
+  }
+  R.questions.forEach((text, i) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => change({ question: i });
+    $("questions").append(b);
+  });
+  for (const b of $("ways").children) b.onclick = () => change({ way: b.dataset.way, at: 0 });
+  $("share").oninput = e => change({ at: +e.target.value });
+  $("repair").onclick = () => change({ at: 0 });
+  $("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      $("copy").textContent = "Link copied";
+    } catch {
+      $("copy").textContent = "Copy it from the address bar";
+    }
+  };
+  window.addEventListener("hashchange", () => {  // a link further down the page
+    open();
+    $("ways").scrollIntoView({ block: "center" });
+  });
+  phone.addEventListener("change", show);
+  open();
+}
+</script>
+</body>
+</html>

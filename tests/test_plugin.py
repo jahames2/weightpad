@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -87,16 +88,17 @@ def test_remembering_never_gets_in_the_way(data, monkeypatch, tmp_path):
 
 
 # ----------------------------------------------------------------- what is still missing
-def test_the_check_tells_whether_the_window_is_open(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+def test_the_check_tells_whether_the_window_is_open(monkeypatch, capsys, request):
+    short = tempfile.mkdtemp(prefix="wp-", dir="/tmp")  # a socket's path has to be short, and tmp_path isn't on a Mac
+    request.addfinalizer(lambda: shutil.rmtree(short))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", short)
     monkeypatch.setattr(sys, "argv", ["weightpad", "mcp", "--check"])
     monkeypatch.setattr("importlib.util.find_spec", lambda name: name)
     assert agent_bridge.main() == 2 and "Let agents connect" in capsys.readouterr().out
     folder = agent_bridge.runtime_dir()
     folder.mkdir(mode=0o700)
     with socket.socket(socket.AF_UNIX) as s:
-        monkeypatch.chdir(folder)  # a socket's path has to be short
-        s.bind(agent_bridge.SOCKET_NAME)
+        s.bind(str(folder / agent_bridge.SOCKET_NAME))
         s.listen()
         assert agent_bridge.main() == 0 and "ready" in capsys.readouterr().out
 

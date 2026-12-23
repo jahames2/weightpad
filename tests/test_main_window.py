@@ -266,8 +266,9 @@ def test_shortcuts_list_has_every_key_in_the_window(window):
     shown = [lb.text() for lb in window.findChild(HelpWindow).findChildren(QLabel) if "<table" in lb.text()]
     keys = [a.shortcut() for a in window.findChildren(QAction)] + [s.key() for s in window.findChildren(QShortcut)]
     keys = {k.toString(QKeySequence.NativeText) for k in keys if not k.isEmpty()}
-    assert {"Ctrl+M", "Ctrl+F", "Ctrl+L", "Ctrl+Shift+S", "Ctrl+Shift+W"} <= keys
-    for k in keys | {"Delete", "Enter", "Shift+Enter"}:
+    expected = {"Ctrl+M", "Ctrl+F", "Ctrl+L", "Ctrl+Shift+S", "Ctrl+Shift+W"}
+    assert {QKeySequence(k).toString(QKeySequence.NativeText) for k in expected} <= keys  # ⌘M and so on, on a Mac
+    for k in keys | {"Delete", "Enter", system.keys("Shift+Enter")}:
         assert f"<b>{k}</b>" in shown[0], k
 
 

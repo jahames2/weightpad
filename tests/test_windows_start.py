@@ -70,10 +70,14 @@ def test_first_start_installs_and_later_ones_dont(setup):
     code, did = setup.run("model.gguf")
     assert code == 0 and not did
     started, deadline = setup.here / "weightpad" / "started", time.time() + 20
-    while not started.exists():
-        assert time.time() < deadline
-        time.sleep(0.02)
-    assert started.read_text() == "['model.gguf']"
+    while True:
+        try:
+            said = started.read_text()
+            break
+        except (FileNotFoundError, PermissionError):  # Windows refuses for a moment while the other program renames it
+            assert time.time() < deadline
+            time.sleep(0.02)
+    assert said == "['model.gguf']"
 
 
 def test_interrupted_setup_starts_over(setup):

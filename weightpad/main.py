@@ -144,6 +144,7 @@ class MainWindow(QMainWindow):
         self.experiments.edit_requested.connect(self.edits.apply_edit)
         self.experiments.edits_replaced.connect(self.edits.edits_changed)
         self.experiments.scores_changed.connect(self._layers_scored)
+        self.experiments.second_wanted.connect(lambda: self.a_compare_with.trigger())
         self.edits.edits_changed.connect(self._refresh_after_edit)
         self.edits.message.connect(self.notify)
         self.edits.undo_offered.connect(self._offer_undo)
@@ -448,7 +449,7 @@ class MainWindow(QMainWindow):
             self.grid.go_to_cell(row, column)
 
     def open_experiment(self, key):
-        """Show "health", "checks", "sweep", "layers", "lens", "influence" or "blind"."""
+        """Show "health", "checks", "blend", "sweep", "layers", "lens", "influence" or "blind"."""
         self.center.show_view(self.experiments)
         self.experiments.open_experiment(key)
 

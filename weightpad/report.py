@@ -8,6 +8,7 @@
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
     lens      LensResult               health    HealthResult
     influence InfluenceResult          checks    ChecksResult
+    blend     BlendResult
     stale     names of the results that were measured before the latest edits, or with another second model
 
 If there is a second model, its numbers take the place of the original ones wherever two models are compared.
@@ -26,8 +27,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, checks, health, influence, lens, sweep, system, theme
+from . import __version__, blend, checks, health, influence, lens, sweep, system, theme
 from . import importance as layers
+from .blend_view import fill_blend_chart
 from .blind_test import verdict
 from .blind_view import pick_text
 from .charts import BarChart, Chart, LineChart
@@ -113,8 +115,8 @@ def _content(store, results: dict, chat) -> list[tuple]:
                         (_percent(touched, total), f"of all numbers {differ}")])]
     out += _edits(store.edits) + _changes(changed, names)
     stale = results.get("stale", ())
-    for key, write in (("health", _health), ("checks", _checks), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
-                       ("influence", _influence), ("blind", _blind)):
+    for key, write in (("health", _health), ("checks", _checks), ("blend", _blend), ("sweep", _sweep),
+                       ("layers", _layers), ("lens", _lens), ("influence", _influence), ("blind", _blind)):
         if results.get(key) is not None:
             other = getattr(results[key], "names", names).second != names.second
             out += write(results[key], [("note", OTHER if other else STALE)] if key in stale else [],
@@ -201,6 +203,18 @@ def _checks(result, notes) -> list[tuple]:
                 ("reply", "Reply" if one else names.title(role), answer.why if answer.broken else answer.text)
                 for role in failed if (answer := getattr(o, role)))]
     return [*out, ("small", " ".join(filter(None, (checks.HINT, names.note))))]
+
+
+def _blend(result, notes) -> list[tuple]:
+    chart = LineChart("Confusion of each blend")
+    fill_blend_chart(chart, result)
+    n = len(result.checks)
+    return [("heading", "Blend two models"), *notes, ("text", blend.finding(result)),
+            ("chart", chart, "How confused each blend is"),
+            ("table", ("Blend", "Questions passed", "Confusion"),
+             [(blend.share_text(s.share, result.names), f"{s.passed} of {n}",
+               "broken" if s.score.broken else score_text(s.score.perplexity)) for s in result.stops]),
+            ("small", CONFUSION), ("small", " ".join(filter(None, (blend.HINT, result.names.note))))]
 
 
 def _sweep(result, notes, original: str) -> list[tuple]:

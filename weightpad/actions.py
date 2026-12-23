@@ -225,6 +225,7 @@ def build_actions(win):
         for key, text, icon, tip in (
             ("health", "Model health check", "health", "Look for broken numbers, and see how much training changed"),
             ("checks", "Your own checks", "checks", "Ask your own questions and see which ones the model passes"),
+            ("blend", "Blend two models", "blend", "Mix the open model with a second one and see what each can do"),
             ("sweep", "How much can it take?", "chart", "Make one change stronger until the model struggles"),
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),

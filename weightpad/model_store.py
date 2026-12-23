@@ -693,11 +693,15 @@ class ModelStore(Leasable):
                                   "programs, then try again, or compare smaller models.")
 
     @contextmanager
-    def second_weights(self, lease=None, progress=None, cancel=None):
+    def second_weights(self, lease=None, progress=None, cancel=None, share: float = 1.0):
         """Temporarily swap the second model's numbers in, read from its files. as_2d() and original_2d() stay correct.
 
-        `progress(done, total, text)` and `cancel()` are for the reading, which can take a while.
+        With a `share` below 1 it is a blend: that much of the second model, and the rest of the open one with its
+        edits. Nothing can be saved while other numbers are in. `progress(done, total, text)` and `cancel()` are for
+        the reading, which can take a while.
         """
+        if not 0 < share <= 1:
+            raise ValueError("share must be above 0 and at most 1")
         second = self.second
         if second is None:
             raise EditError("There is no second model to compare with. Choose one first.")
@@ -714,16 +718,19 @@ class ModelStore(Leasable):
                     if progress:
                         progress(i, len(self.params), "")
                     partner = second.partners[name]
+                    if share < 1:
+                        shared.clear()  # one table of the second model can meet two different ones of the open model
                     if partner not in shared:
                         numbers = read(name)
                         try:  # a copy of its own: what read() returns can still be the file itself
-                            shared[partner] = numbers.to(p.dtype, copy=True)
+                            numbers = numbers.to(p.dtype, copy=True)
+                            shared[partner] = numbers if share == 1 else torch.lerp(p.data, numbers, share, out=numbers)
                         except (MemoryError, RuntimeError) as ex:
                             raise NotEnoughMemory(f"There isn't enough free memory to read “{second.name}”. Close "
                                                   "other programs, then try again.") from ex
                     with self._swap_lock:
                         swapped[name], p.data = p.data, shared[partner]
-            self.model.generation_config = second.generation
+            self.model.generation_config = second.generation if share == 1 else both_ends(generation, second.generation)
             yield
         finally:
             self.model.generation_config = generation
@@ -742,6 +749,16 @@ class ModelStore(Leasable):
         self.model.save_pretrained(folder)
         if self.tokenizer is not None:
             self.tokenizer.save_pretrained(folder)
+
+
+def both_ends(mine, other):
+    """The settings of `mine`, with a reply also ending where the other model would end it."""
+    out, ends = copy.deepcopy(mine), []
+    for config in (mine, other):
+        found = config.eos_token_id
+        ends += found if isinstance(found, (list, tuple)) else [] if found is None else [found]
+    out.eos_token_id = list(dict.fromkeys(ends)) or None
+    return out
 
 
 def _state(chain: list[Link] | None) -> bytes:

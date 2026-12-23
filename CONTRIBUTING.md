@@ -87,7 +87,7 @@ nothing about your change.
 | `weightpad/chat*.py`, `confidence.py`, `prompting.py` | The chat, its settings, writing replies, and how sure the model was of each word |
 | `weightpad/reference.py`, `comparison.py` | A second model to compare the open one with: reading and checking it, and choosing it |
 | `weightpad/diff*.py`, `stats*.py`, `model_map.py` | The What changed, Stats and Map tabs |
-| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `influence*.py`, `blind_*.py`, `health*.py`, `checks*.py`, `report.py` | The experiments and the report |
+| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `influence*.py`, `blind_*.py`, `health*.py`, `checks*.py`, `blend*.py`, `report.py` | The experiments and the report |
 | `weightpad/models*.py`, `fetch.py`, `saving.py`, `gguf_export.py`, `preset_io.py` | Finding, downloading and saving models, and preset files |
 | `weightpad/agent*.py`, `agent_guide/` | The connection for AI agents, its rules, and the guide agents read |
 | `weightpad/terminal.py` | `weightpad check` and `weightpad health`, which work without the window |

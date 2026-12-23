@@ -95,6 +95,7 @@ nothing about your change.
 | `weightpad/support.py`, `support_view.py` | The donation links, the start card and the heart button |
 | `tests/`, `tools/` | The tests, and scripts for checks with real models, example presets and pictures |
 | `docs/index.html`, `recordings.js` | The web page that breaks a model in the browser, and its answers, recorded by `tools/record_browser_page.py` |
+| `docs/blend-story/` | What happened when we blended real models. `tools/blend_story.py` measures it and `tools/make_blend_clip.py` records the clip |
 
 ## Style
 

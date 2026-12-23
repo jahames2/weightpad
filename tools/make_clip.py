@@ -46,6 +46,7 @@ class Clip:
         p.setBrush(QColor("#ffffff"))
         p.drawPolygon(QPolygonF([self.at + QPointF(x, y) for x, y in ARROW]))
         p.end()
+        im = self.finish(im)
         if im == self.last:
             self.frames[-1][1] += seconds
             return
@@ -53,6 +54,10 @@ class Clip:
         file = work / f"{len(self.frames):04}.png"
         im.save(str(file), quality=90)
         self.frames.append([file, seconds])
+
+    def finish(self, im):
+        """For what else a clip draws into its pictures."""
+        return im
 
     def wait(self, seconds=0.0, until=None, record=True):
         end = time.monotonic() + (90 if until else seconds)
@@ -100,19 +105,27 @@ def main():
     for side in ("edited", "original"):
         print(side, "ended with:", win.chat.histories[side][-1]["content"])
 
-    playlist = work / "list.txt"
-    playlist.write_text("".join(f"file '{f}'\nduration {s:.2f}\n" for f, s in clip.frames) + f"file '{f_last(clip)}'\n")
     out = ROOT / "docs" / "screenshots" / "break.gif"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(playlist), "-vf",
-                    "split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=none:"
-                    "diff_mode=rectangle", "-fps_mode", "vfr", str(out)], check=True)
+    write_video(clip, out)
     print(f"{len(clip.frames)} pictures, {sum(s for _f, s in clip.frames):.0f} seconds, "
           f"{out.stat().st_size / 1e6:.1f} MB: {out}", flush=True)
     os._exit(0)  # nothing to save
 
 
-def f_last(clip):
-    return clip.frames[-1][0]
+def write_video(clip, out, width=None):
+    """Put the pictures together as a .gif, or as an .mp4 that every browser plays. width: to make them smaller."""
+    playlist = work / "list.txt"
+    playlist.write_text("".join(f"file '{f}'\nduration {s:.2f}\n" for f, s in clip.frames)
+                        + f"file '{clip.frames[-1][0]}'\n")
+    small = f"scale={width}:-2:flags=lanczos," if width else ""
+    if out.suffix == ".gif":
+        how = ["-vf", f"{small}split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=none:"
+               "diff_mode=rectangle", "-fps_mode", "vfr"]
+    else:
+        how = ["-vf", f"{small}fps=30,crop=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "18", "-pix_fmt",
+               "yuv420p", "-movflags", "+faststart"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(playlist), *how, str(out)],
+                   check=True)
 
 
 if __name__ == "__main__":

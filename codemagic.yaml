@@ -41,7 +41,7 @@ workflows:
           #!/bin/bash
           set -o pipefail
           { /tmp/env/bin/python -c 'from weightpad.models import DEFAULT_MODEL as m; from huggingface_hub import snapshot_download as get; get(m)' &&
-            /tmp/env/bin/python tools/smoke_app.py --picture "$RESULTS/window.png"; } 2>&1 | tee "$RESULTS/real-model.log" ||
+            /tmp/env/bin/python tools/smoke_app.py --pictures "$RESULTS"; } 2>&1 | tee "$RESULTS/real-model.log" ||
             { echo "Using it with a real model" >>"$RESULTS/failed.txt"; exit 1; }
       - name: What failed
         script: |

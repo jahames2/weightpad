@@ -448,7 +448,7 @@ class MainWindow(QMainWindow):
             self.grid.go_to_cell(row, column)
 
     def open_experiment(self, key):
-        """Show "health", "sweep", "layers", "lens", "influence" or "blind"."""
+        """Show "health", "checks", "sweep", "layers", "lens", "influence" or "blind"."""
         self.center.show_view(self.experiments)
         self.experiments.open_experiment(key)
 

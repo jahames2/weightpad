@@ -224,6 +224,7 @@ def build_actions(win):
           None if key == "health" else loaded)  # that one can also look at a model that isn't open
         for key, text, icon, tip in (
             ("health", "Model health check", "health", "Look for broken numbers, and see how much training changed"),
+            ("checks", "Your own checks", "checks", "Ask your own questions and see which ones the model passes"),
             ("sweep", "How much can it take?", "chart", "Make one change stronger until the model struggles"),
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),

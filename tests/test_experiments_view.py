@@ -13,7 +13,7 @@ from test_sweep import DOWN, UP, assert_same, state
 from weightpad import blind_view, experiment_page, layers_view, models, sweep_view, theme
 from weightpad.blind_test import FIRST, SECOND
 from weightpad.edits import EditError
-from weightpad.experiment_page import duration_text, fingerprint
+from weightpad.experiment_page import breakable, duration_text, fingerprint
 from weightpad.experiments_view import ExperimentsView
 from weightpad.scoring import AnalysisError
 from weightpad.sweep import DEFAULT_VALUES, at_strength, write_reply
@@ -158,7 +158,7 @@ def test_sweep(view, edited, qtbot):
     assert page.result.original_replies == [original] != page.result.baseline.replies
     assert page.replies.first.title.text() == "Original model" and page.replies.second.title.text() == "At 50%"
     said = page.result.points[1].replies[0]
-    assert page.replies.second.body.text() == (said or "The model wrote nothing.")
+    assert page.replies.second.body.text() == (breakable(said) or "The model wrote nothing.")
     assert page.replies.second.body.textFormat() == Qt.PlainText
 
     with qtbot.waitSignal(view.edit_requested) as got:
@@ -226,7 +226,7 @@ def test_stop_keeps_finished_points(view, edited, qtbot):
     assert edited.busy_kind is None
 
 
-@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "influence", "blind"])
+@pytest.mark.parametrize("key", ["checks", "sweep", "layers", "lens", "influence", "blind"])
 def test_stop_while_timing(view, edited, qtbot, key):
     page, before = view.pages[key], state(edited)
     page.start_button.click()
@@ -236,7 +236,7 @@ def test_stop_while_timing(view, edited, qtbot, key):
     assert_same(edited, before)
 
 
-@pytest.mark.parametrize("key", ["sweep", "layers", "lens", "influence", "blind"])
+@pytest.mark.parametrize("key", ["checks", "sweep", "layers", "lens", "influence", "blind"])
 def test_stop_during_the_last_step_of_the_timing(view, edited, qtbot, monkeypatch, key):
     page, before, ran = view.pages[key], state(edited), []
     monkeypatch.setattr(page, "estimate", lambda job, _s: job.cancel() or 1.0)  # Stop, and then it still finishes

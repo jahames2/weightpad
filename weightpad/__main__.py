@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 jahames
 """Starts the app: `python -m weightpad`, or the `weightpad` command of an installed package.
-`weightpad mcp` instead starts the small program that connects an agent to the open window.
+`weightpad mcp` instead starts the small program that connects an agent to the open window, and `weightpad check` and
+`weightpad health` test a model in the terminal (terminal.py).
 
 Qt needs a few libraries that come from the Linux distribution, not from pip. Without them it stops
 with "could not load the Qt platform plugin" or an ImportError, so they are checked here first and
@@ -85,6 +86,13 @@ def main():
         from .agent_bridge import main as bridge
 
         sys.exit(bridge())
+    if sys.argv[1:2] in (["check"], ["health"]):
+        from .terminal import main as terminal
+
+        started_in = os.environ.get("WEIGHTPAD_STARTED_IN")  # run.sh works in its own folder
+        if started_in and os.path.isdir(started_in):
+            os.chdir(started_in)
+        sys.exit(terminal(sys.argv[1:]))
     from .system import before_start
 
     before_start()

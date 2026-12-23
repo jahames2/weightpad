@@ -7,7 +7,7 @@
     changes   list of TensorDiff, from diff.diff_all(); measured here if it is missing
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
     lens      LensResult               health    HealthResult
-    influence InfluenceResult
+    influence InfluenceResult          checks    ChecksResult
     stale     names of the results that were measured before the latest edits, or with another second model
 
 If there is a second model, its numbers take the place of the original ones wherever two models are compared.
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, health, influence, lens, sweep, system, theme
+from . import __version__, checks, health, influence, lens, sweep, system, theme
 from . import importance as layers
 from .blind_test import verdict
 from .blind_view import pick_text
@@ -113,7 +113,7 @@ def _content(store, results: dict, chat) -> list[tuple]:
                         (_percent(touched, total), f"of all numbers {differ}")])]
     out += _edits(store.edits) + _changes(changed, names)
     stale = results.get("stale", ())
-    for key, write in (("health", _health), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
+    for key, write in (("health", _health), ("checks", _checks), ("sweep", _sweep), ("layers", _layers), ("lens", _lens),
                        ("influence", _influence), ("blind", _blind)):
         if results.get(key) is not None:
             other = getattr(results[key], "names", names).second != names.second
@@ -185,6 +185,22 @@ def _health(result, notes) -> list[tuple]:
                  [(f"{c.layer}", "broken" if c.share is None else health.percent(c.share),
                    _percent(c.changed, c.count)) for c in result.layers])]
     return out + [("small", text) for text in health.notes(result)]
+
+
+def _checks(result, notes) -> list[tuple]:
+    roles = ("edited", "original") if result.compared else ("edited",)
+    names, one = result.names, not result.compared
+    out = [("heading", "Your own checks"), *notes, ("text", checks.finding(result)),
+           ("table", ("Question", "Rule", *(["Result"] if one else map(names.title, roles))),
+            [(o.check.question, checks.rule_text(o.check),
+              *("passed" if getattr(o, role).passed else "failed" for role in roles)) for o in result.outcomes])]
+    for o in result.outcomes:
+        failed = [role for role in roles if not getattr(o, role).passed]
+        if failed:
+            out += [("subheading", o.check.question), *(
+                ("reply", "Reply" if one else names.title(role), answer.why if answer.broken else answer.text)
+                for role in failed if (answer := getattr(o, role)))]
+    return [*out, ("small", " ".join(filter(None, (checks.HINT, names.note))))]
 
 
 def _sweep(result, notes, original: str) -> list[tuple]:

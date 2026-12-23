@@ -65,6 +65,8 @@ def change_tables(folder, change):
 def alone(folder):
     s = ModelStore()
     s.load(str(folder))
+    for p in s.params.values():  # on some processors the last digit of a result depends on where in memory the numbers
+        p.data = p.data.clone()  # lie. Straight from the file they can lie anywhere, a copy always lies the same way.
     return s
 
 

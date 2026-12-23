@@ -81,12 +81,18 @@ replies are the same word for word, but the edited model on the left was only 32
 
 <img src="docs/screenshots/how-sure.png" width="575" alt="Two identical replies. The edited model's words have much stronger shades, and a note on “Paris” says 32% sure.">
 
+**Compare two models.** Choose *Compare with another model…* in the View menu, for example the model yours was trained
+from. Both answer side by side, and *What changed* shows how far apart their numbers are. Below, the trained model on the
+left gives three names and stops. The one it was trained from doesn't know when to stop, and rambles on.
+
+![A trained model and the one it was trained from, answering the same question. In the middle, a list of what the training changed](docs/screenshots/two-models.png)
+
 **See the whole model.** The middle of the window has five tabs:
 
 | Tab | What it shows |
 |---|---|
 | **Numbers** | One table of the model, with colours for size and sign |
-| **What changed** | Every table that differs from the original, and where |
+| **What changed** | Every table that differs from the original or from a second model, and where |
 | **Stats** | How the numbers of the open table are spread, in plain words |
 | **Map** | The whole model at a glance, one tile per table |
 | **Experiments** | Tests that show what the model can take |
@@ -104,6 +110,15 @@ have said next, the original beside your edited model, and where the two first p
 494 million was set to 0. The two models split at layer 3, and "Paris" never appears in the edited one.
 
 <img src="docs/screenshots/answer-form.png" width="420" alt="A ladder of 24 layers after “The capital of France is”. The original ends at “Paris”, the edited model at “to”.">
+
+**See which words mattered.** Did the AI follow your instruction, or ignore it? This experiment leaves out one sentence
+at a time and measures how much less likely the same answer becomes. Here, a small model did answer in French, and that
+instruction counted most.
+
+<img src="docs/screenshots/words.png" width="595" alt="Instructions with shades. “Always answer in French” has 84%, “The shop closes at six” 73%, “Keep it short” only 1%.">
+
+**Check a model's health.** Some models are broken before anyone has touched them, and some were hardly trained at all.
+The *Model health check* looks at every number and tells you, even for a model you haven't opened.
 
 **Keep what you made.**
 
@@ -176,6 +191,9 @@ Good to know:
   the folder.
 - **Saving as `.gguf`** works for Llama- and Qwen2-style models, including all the recommended ones.
   Other models can be saved as a folder. Files are saved in 16 bits, or in 32 bits if you ask for it.
+- **Comparing two models** works with the same kinds of models as *Watch the answer form*, when both are built the
+  same way and use the same word pieces, such as a model and the one it was trained from. The second one has to be a
+  folder or a download with `.safetensors` files. While it answers, WeightPad needs memory for both.
 - **Switching off heads and neurons** needs a Llama- or Qwen2-style model. The layer test and
   *Watch the answer form* work with
   Llama, Qwen, Mistral, Phi-3 and SmolLM models.
@@ -315,6 +333,7 @@ WeightPad doesn't use.
 Edits are stored as a list of small steps, and every random step keeps its seed. WeightPad keeps the
 original numbers of each table you change, so it can work out any earlier state again, bit for bit.
 Compare puts those originals back while the original model answers, so it doesn't need a second copy of the whole model.
+A second model is read from its own files each time it answers, and the open model's numbers come back exactly.
 "Deleting" a number sets it to 0, because the tables have a fixed shape.
 
 </details>

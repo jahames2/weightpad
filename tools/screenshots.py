@@ -5,7 +5,8 @@
 Usage (from the project root; needs about 5 GB of free memory and three minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/screenshots.py [OUT_DIR]
 
-Writes start.png, chat-compare.png, answer-form.png, experiments.png, map.png, two-models.png and words.png.
+Writes start.png, chat-compare.png, answer-form.png, checks.png, experiments.png, map.png, two-models.png and
+words.png.
 Qwen/Qwen2.5-0.5B-Instruct, Qwen/Qwen2.5-0.5B and HuggingFaceTB/SmolLM2-360M-Instruct have to be downloaded already.
 Settings and presets go to a temporary folder in ~/.cache that is deleted afterwards.
 """
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from _common import answer_questions  # noqa: E402
 from weightpad import reference, theme  # noqa: E402
+from weightpad.checks import Check, CheckList  # noqa: E402
 from weightpad.main import MainWindow  # noqa: E402
 from weightpad.preset_io import example_presets  # noqa: E402
 
@@ -123,10 +125,17 @@ def main():
         # the same edit, layer by layer: the whole page, in a taller window
         w.resize(SIZE[0], 1180)
         page_shot("answer-form", "lens")
+
+        # your own checks: what the same edit broke, with the chat narrow so that the replies stand side by side
+        w.a_compare.setChecked(False)
+        w.experiments.pages["checks"].show_list(CheckList([
+            Check("What is the capital of France?", answers=["Paris"]),
+            Check("What color is the sky on a clear day?", answers=["blue"]),
+            Check("I have three apples and eat one. How many are left?", answers=["2", "two"])], reply_tokens=40))
+        page_shot("checks", "checks")
         w.resize(*SIZE)
 
         # a few edits and a normal chat
-        w.a_compare.setChecked(False)
         w.chat.clear()
         preset("knock-out-head")
         name = "model.layers.0.self_attn.o_proj.weight"

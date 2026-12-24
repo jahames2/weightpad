@@ -43,6 +43,9 @@ The tests use tiny random models and need no downloads or display. Each test get
 settings and cache folders, and a test that tries to use the network fails. Any file, or any single test,
 must pass on its own.
 
+On Linux without a screen, set `QT_QPA_PLATFORM=offscreen`. A bare system also needs the packages listed as `QT_LIBRARIES`
+in `.github/workflows/ci.yml`.
+
 Pyflakes always reports some imports as unused or redefined, because it doesn't know about pytest's fixtures
 and names that are passed on. Look for anything else.
 
@@ -59,7 +62,7 @@ skipped, and the other agent tests still run.
     tests/test_agent_tools.py tests/test_agent_without_mcp.py
 ```
 
-The checks on GitHub don't install this package, so run these yourself if you change anything about agents.
+The checks on GitHub install this package and run these too.
 
 ### Tests with real models
 
@@ -97,6 +100,21 @@ nothing about your change. `codemagic.yaml` does the same on a Mac from Codemagi
 | `docs/index.html`, `recordings.js` | The web page that breaks a model in the browser, and its answers, recorded by `tools/record_browser_page.py` |
 | `docs/blend-story/` | What happened when we blended real models. `tools/blend_story.py` measures it and `tools/make_blend_clip.py` records the clip |
 
+## How it is built
+
+- The parts that calculate don't use Qt, so they work without a window: `model_store`, `edits`, `history`, `diff`, `stats`,
+  `scoring`, `sweep`, `importance`, `lens`, `influence`, `confidence`, `health`, `checks`, `blend`, `terminal`, `reference`,
+  `prompting`, `models`, `saving`, `gguf_export`, `preset_io` and `agent_tools`. Please keep it that way.
+- `ModelStore.trial()` tries edits and puts everything back. `original_weights()` swaps the original numbers in,
+  `second_weights()` does the same with a second model's, and `compared_weights()` picks the right one.
+- What compares two models takes both names from `names_of()`, and its page sets `COMPARES`. Undo, the marks on changed
+  cells, the strength test and the agents always mean the open model's own original.
+- Whoever uses the model holds a lease (`lease.py`). Long work runs as a `Job` (`jobs.py`), never on the UI thread.
+- Code that hooks into layers works only where `scoring.is_plain(model)` is true.
+- A new experiment is a module that calculates, a page built on `experiment_page.py`, a card and a page in
+  `experiments_view.py`, a command in `actions.py`, a part in `report.py`, and tests. `lens.py` and `lens_view.py` are the best
+  example.
+
 ## Style
 
 - Match the code around you: lines up to 120 characters, and short comments that say why.
@@ -110,6 +128,12 @@ nothing about your change. `codemagic.yaml` does the same on a Mac from Codemagi
   ones, run the tests and update the pins (`.venv/bin/python -m pip list` shows the versions).
 - A weekly run on GitHub ignores the pins, so a library release that breaks WeightPad shows up there.
 - Please discuss a new dependency in an issue first.
+
+## Releases
+
+The README, the changelog and the version change only in a release. The version is in `weightpad/__init__.py`,
+`plugins/weightpad/.claude-plugin/plugin.json` and `.github/ISSUE_TEMPLATE/bug_report.yml`. `tools/screenshots.py` makes
+the README's pictures. The README's download link points at `main`, so what is merged there reaches people at once.
 
 ## Licence
 

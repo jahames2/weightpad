@@ -390,8 +390,12 @@ class CenterTabs(QTabWidget):
     def _show_icons(self, _theme=""):
         """Choose how much the tabs show and tint their icons."""
         bar = self.tabBar()
-        bar.mode = self._best_mode()
-        for i in range(self.count()):  # the tabs are laid out again whenever an icon is set
+        mode = self._best_mode()
+        if mode != bar.mode:  # Qt lays the tabs out again when an icon comes or goes, not when one replaces another
+            bar.mode = mode
+            for i in range(self.count()):
+                self.setTabIcon(i, QIcon())
+        for i in range(self.count()):
             self.setTabIcon(i, icons.icon(self.icon_name(i), "text" if i == self.currentIndex() else "muted")
                             if self.icon_name(i) and bar.mode != bar.WORDS else QIcon())
 

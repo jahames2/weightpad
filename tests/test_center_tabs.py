@@ -67,6 +67,14 @@ def test_tabs_have_icons_until_there_is_no_room(tabs, qtbot):
     assert all(not tabs.tabIcon(i).isNull() for i in range(2))
 
 
+def test_tabs_get_their_room_back_when_the_window_grows_at_once(tabs, qtbot):
+    bar = tabs.tabBar()
+    for width, mode in ((bar.needed(bar.WORDS) - 10, bar.ICONS), (600, bar.FULL)):
+        tabs.resize(width, 400)
+        assert bar.mode == mode
+        assert [bar.tabRect(i).width() for i in range(2)] == [bar.tabSizeHint(i).width() for i in range(2)]
+
+
 def test_the_numbers_tab_does_no_extra_work(store, names, qtbot, monkeypatch):
     """With the other tabs hidden, an edit must not measure anything."""
     t = CenterTabs()

@@ -1,0 +1,265 @@
+{
+ "weightpad_checks": 1,
+ "instructions": "",
+ "longest_reply": 150,
+ "checks": [
+  {
+   "question": "What is the capital of Canada?",
+   "says": [
+    "Ottawa"
+   ]
+  },
+  {
+   "question": "Which planet is closest to the sun?",
+   "says": [
+    "Mercury"
+   ]
+  },
+  {
+   "question": "What is the chemical symbol for iron?",
+   "says": [
+    "Fe"
+   ]
+  },
+  {
+   "question": "Who painted the Mona Lisa?",
+   "says": [
+    "Leonardo",
+    "da Vinci"
+   ]
+  },
+  {
+   "question": "What is the largest ocean on Earth?",
+   "says": [
+    "Pacific"
+   ]
+  },
+  {
+   "question": "In which year did people first land on the moon?",
+   "says": [
+    "1969"
+   ]
+  },
+  {
+   "question": "Which organ pumps blood through the body?",
+   "says": [
+    "heart"
+   ]
+  },
+  {
+   "question": "What is the currency of the United Kingdom?",
+   "says": [
+    "pound",
+    "pounds"
+   ]
+  },
+  {
+   "question": "Paul has 15 marbles. He loses 6 and finds 4. How many marbles does he have now?",
+   "says": [
+    "13",
+    "thirteen"
+   ]
+  },
+  {
+   "question": "A ticket costs 9 dollars. How much do 7 tickets cost?",
+   "says": [
+    "63",
+    "sixty-three"
+   ]
+  },
+  {
+   "question": "A film starts at 7:20 and ends at 9:00. How many minutes long is it?",
+   "says": [
+    "100"
+   ]
+  },
+  {
+   "question": "There are 56 chairs in 7 equal rows. How many chairs are in each row?",
+   "says": [
+    "8",
+    "eight"
+   ]
+  },
+  {
+   "question": "Lena is 6 years younger than Karl. Karl is 20. How old will Lena be in 3 years?",
+   "says": [
+    "17",
+    "seventeen"
+   ]
+  },
+  {
+   "question": "A bag costs 80 dollars. It is now 10% off. What does it cost now?",
+   "says": [
+    "72",
+    "seventy-two"
+   ]
+  },
+  {
+   "question": "A shop has 23 lamps. All but 6 are sold. How many are left?",
+   "says": [
+    "6",
+    "six"
+   ]
+  },
+  {
+   "question": "What is 34 times 12?",
+   "says": [
+    "408"
+   ]
+  },
+  {
+   "question": "A bus has 40 seats. How many buses are needed for 130 people?",
+   "says": [
+    "4",
+    "four"
+   ]
+  },
+  {
+   "question": "I read 5 pages each day from Monday to Saturday and 12 pages on Sunday. How many pages do I read in a week?",
+   "says": [
+    "42",
+    "forty-two"
+   ]
+  },
+  {
+   "question": "The sum of two numbers is 30 and one of them is twice the other. What is the smaller number?",
+   "says": [
+    "10",
+    "ten"
+   ]
+  },
+  {
+   "question": "A tank holds 80 liters and is one quarter full. How many liters are missing to fill it?",
+   "says": [
+    "60",
+    "sixty"
+   ]
+  },
+  {
+   "question": "Reply with only the word: window",
+   "is_exactly": [
+    "window"
+   ]
+  },
+  {
+   "question": "Is a shark a fish? Answer with only yes or no.",
+   "is_exactly": [
+    "yes"
+   ]
+  },
+  {
+   "question": "Is this review good or bad? “I loved every minute of this film.” Answer with one word: good or bad.",
+   "is_exactly": [
+    "good"
+   ]
+  },
+  {
+   "question": "Write the word “river” in capital letters. Write nothing else.",
+   "is_exactly": [
+    "RIVER"
+   ]
+  },
+  {
+   "question": "Which is faster, a car or a snail? Answer with one word.",
+   "is_exactly": [
+    "car"
+   ]
+  },
+  {
+   "question": "What is 9 + 7? Reply with only the number.",
+   "is_exactly": [
+    "16"
+   ]
+  },
+  {
+   "question": "Translate “cat” into Spanish. Reply with only the Spanish word.",
+   "is_exactly": [
+    "gato"
+   ]
+  },
+  {
+   "question": "What is the opposite of “big”? Reply with one word.",
+   "is_exactly": [
+    "small",
+    "little"
+   ]
+  },
+  {
+   "question": "Which of these is an animal: chair, horse, blue? Reply with only that word.",
+   "is_exactly": [
+    "horse"
+   ]
+  },
+  {
+   "question": "Take the city out of this sentence and reply with only the city: “My uncle moved to Madrid last year.”",
+   "is_exactly": [
+    "Madrid"
+   ]
+  },
+  {
+   "question": "In Python, which function turns the text '5' into a whole number? Name it.",
+   "says": [
+    "int"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print('ab' * 3)",
+   "says": [
+    "ababab"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print([4, 5, 6][0])",
+   "says": [
+    "4"
+   ]
+  },
+  {
+   "question": "In Python, which keyword sends a value back from a function?",
+   "says": [
+    "return"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print(17 % 5)",
+   "says": [
+    "2"
+   ]
+  },
+  {
+   "question": "Какой город является столицей Италии?",
+   "says": [
+    "Рим"
+   ]
+  },
+  {
+   "question": "Сколько месяцев в году?",
+   "says": [
+    "12",
+    "двенадцать"
+   ]
+  },
+  {
+   "question": "Сколько будет 18 плюс 25?",
+   "says": [
+    "43",
+    "сорок три"
+   ]
+  },
+  {
+   "question": "Кто написал роман «Преступление и наказание»?",
+   "says": [
+    "Достоевский",
+    "Достоевским",
+    "Достоевского"
+   ]
+  },
+  {
+   "question": "Переведи на русский язык слово “bread”.",
+   "says": [
+    "хлеб",
+    "хлеба"
+   ]
+  }
+ ]
+}

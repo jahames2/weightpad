@@ -1,0 +1,266 @@
+{
+ "weightpad_checks": 1,
+ "instructions": "",
+ "longest_reply": 150,
+ "checks": [
+  {
+   "question": "What is the capital of Australia?",
+   "says": [
+    "Canberra"
+   ]
+  },
+  {
+   "question": "Which planet is the largest in our solar system?",
+   "says": [
+    "Jupiter"
+   ]
+  },
+  {
+   "question": "What is the chemical symbol for gold?",
+   "says": [
+    "Au"
+   ]
+  },
+  {
+   "question": "Who wrote the play Hamlet?",
+   "says": [
+    "Shakespeare"
+   ]
+  },
+  {
+   "question": "What gas do plants take in from the air to make their food?",
+   "says": [
+    "carbon dioxide",
+    "CO2"
+   ]
+  },
+  {
+   "question": "In which year did the Second World War end?",
+   "says": [
+    "1945"
+   ]
+  },
+  {
+   "question": "What is the longest bone in the human body?",
+   "says": [
+    "femur",
+    "thigh bone",
+    "thighbone"
+   ]
+  },
+  {
+   "question": "What is the currency of Japan?",
+   "says": [
+    "yen"
+   ]
+  },
+  {
+   "question": "Anna has 12 pencils. She gives 5 to Ben and buys 3 more. How many pencils does she have now?",
+   "says": [
+    "10",
+    "ten"
+   ]
+  },
+  {
+   "question": "A book costs 7 dollars. How much do 6 books cost?",
+   "says": [
+    "42",
+    "forty-two"
+   ]
+  },
+  {
+   "question": "A train leaves at 9:15 and arrives at 11:45. How many minutes does the trip take?",
+   "says": [
+    "150"
+   ]
+  },
+  {
+   "question": "There are 48 cookies for 6 children. Each child gets the same number. How many does each child get?",
+   "says": [
+    "8",
+    "eight"
+   ]
+  },
+  {
+   "question": "Tom is 4 years older than Mia. Mia is 9. How old will Tom be in 2 years?",
+   "says": [
+    "15",
+    "fifteen"
+   ]
+  },
+  {
+   "question": "A shirt costs 40 dollars. It is now 25% off. What does it cost now?",
+   "says": [
+    "30",
+    "thirty"
+   ]
+  },
+  {
+   "question": "A farmer has 17 sheep. All but 9 run away. How many are left?",
+   "says": [
+    "9",
+    "nine"
+   ]
+  },
+  {
+   "question": "What is 23 times 17?",
+   "says": [
+    "391"
+   ]
+  },
+  {
+   "question": "A box holds 24 eggs. How many boxes are needed for 100 eggs?",
+   "says": [
+    "5",
+    "five"
+   ]
+  },
+  {
+   "question": "I run 3 km each day from Monday to Friday and 10 km on Saturday. How many km do I run in a week?",
+   "says": [
+    "25",
+    "twenty-five"
+   ]
+  },
+  {
+   "question": "The sum of two numbers is 20 and one of them is 3 times the other. What is the smaller number?",
+   "says": [
+    "5",
+    "five"
+   ]
+  },
+  {
+   "question": "A tank holds 60 liters and is one third full. How many liters are missing to fill it?",
+   "says": [
+    "40",
+    "forty"
+   ]
+  },
+  {
+   "question": "Reply with only the word: banana",
+   "is_exactly": [
+    "banana"
+   ]
+  },
+  {
+   "question": "Is a tomato an animal? Answer with only yes or no.",
+   "is_exactly": [
+    "no"
+   ]
+  },
+  {
+   "question": "Is this review good or bad? “The food was cold and the waiter was rude.” Answer with one word: good or bad.",
+   "is_exactly": [
+    "bad"
+   ]
+  },
+  {
+   "question": "Write the word “house” in capital letters. Write nothing else.",
+   "is_exactly": [
+    "HOUSE"
+   ]
+  },
+  {
+   "question": "Which is heavier, an elephant or a mouse? Answer with one word.",
+   "is_exactly": [
+    "elephant"
+   ]
+  },
+  {
+   "question": "What is 5 + 8? Reply with only the number.",
+   "is_exactly": [
+    "13"
+   ]
+  },
+  {
+   "question": "Translate “dog” into French. Reply with only the French word.",
+   "is_exactly": [
+    "chien"
+   ]
+  },
+  {
+   "question": "What is the opposite of “hot”? Reply with one word.",
+   "is_exactly": [
+    "cold"
+   ]
+  },
+  {
+   "question": "Which of these is a color: table, green, seven? Reply with only that word.",
+   "is_exactly": [
+    "green"
+   ]
+  },
+  {
+   "question": "Take the name out of this sentence and reply with only the name: “Yesterday Julia went to the market.”",
+   "is_exactly": [
+    "Julia"
+   ]
+  },
+  {
+   "question": "In Python, which function gives the number of items in a list? Name it.",
+   "says": [
+    "len"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print(len('hello') * 2)",
+   "says": [
+    "10"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print([1, 2, 3][-1])",
+   "says": [
+    "3"
+   ]
+  },
+  {
+   "question": "In Python, which keyword starts the definition of a function?",
+   "says": [
+    "def"
+   ]
+  },
+  {
+   "question": "What does this Python code print? print(10 // 3)",
+   "says": [
+    "3"
+   ]
+  },
+  {
+   "question": "Какой город является столицей Франции?",
+   "says": [
+    "Париж"
+   ]
+  },
+  {
+   "question": "Сколько дней в неделе?",
+   "says": [
+    "7",
+    "семь"
+   ]
+  },
+  {
+   "question": "Сколько будет 15 плюс 27?",
+   "says": [
+    "42",
+    "сорок два"
+   ]
+  },
+  {
+   "question": "Кто написал роман «Война и мир»?",
+   "says": [
+    "Толстой",
+    "Толстым",
+    "Толстого"
+   ]
+  },
+  {
+   "question": "Переведи на русский язык слово “water”.",
+   "says": [
+    "вода",
+    "воды",
+    "воду"
+   ]
+  }
+ ]
+}

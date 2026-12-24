@@ -49,6 +49,7 @@ def talk(store, settings, kept, between=lambda turn: None):
 # ------------------------------------------------------------------ the kept cache
 @pytest.mark.parametrize("settings", [GREEDY, SAMPLED], ids=["greedy", "sampled"])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16], ids=str)
+@pytest.mark.usefixtures("safe_maths")
 def test_replies_are_the_same_with_and_without_the_cache(chat_store, settings, dtype):
     chat_store.attach(build_chat_model().to(dtype), build_tokenizer(), "tiny")
     fresh, kept = talk(chat_store, settings, KeptPrompts), talk(chat_store, settings, KeptPrompts())

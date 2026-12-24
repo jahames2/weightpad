@@ -2,6 +2,21 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.6.0 — 2026-12-24
+
+- **“Your own checks”, a new experiment.** Write questions and what a good reply says, and see which ones the model
+  passes. An edited model is asked beside its original, or beside a second model, so you see what got better and what
+  broke. You can save the questions as a file and share them.
+- **“Blend two models”, a new experiment.** Move a slider between the open model and a second one, and see which of your
+  questions each mix wins and loses. Blends can be tried out, but not saved. We tried it on real models, and
+  [one mix knew nothing](docs/blend-story/README.md).
+- **Two commands for the terminal.** `./run.sh check` asks a model your questions, and `./run.sh health` looks for broken
+  numbers. Both work without the window and can write their result as JSON for other programs.
+- **[Break an AI in your browser](https://jahames2.github.io/weightpad/).** A web page with real recorded answers, for
+  trying the idea without installing anything.
+- **WeightPad has now run on a real Mac**, with an M2 chip. It set itself up from nothing, and all its tests passed.
+- The tabs above the table could overlap when the window went from narrow to wide at once.
+
 ## 0.5.0 — 2026-12-23
 
 - **Compare two models.** Choose *Compare with another model…* in the View menu, for example the model yours was trained

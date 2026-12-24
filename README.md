@@ -5,6 +5,8 @@
 **Change an AI's mind, one number at a time.**
 <br clear="left">
 
+**[Try it in your browser](https://jahames2.github.io/weightpad/)**, with nothing to install, or [get the app](#quick-start).
+
 ![“Break your first AI” is clicked. The edited model says the capital of France is St. Louis, the original says Paris. After “Repair it”, both say Paris again.](docs/screenshots/break.gif)
 
 Open a small AI model, change its numbers like a spreadsheet, and chat with the result. WeightPad shows the
@@ -120,6 +122,16 @@ instruction counted most.
 **Check a model's health.** Some models are broken before anyone has touched them, and some were hardly trained at all.
 The *Model health check* looks at every number and tells you, even for a model you haven't opened.
 
+**Ask your own questions.** In *Your own checks* you write questions and what a good reply says, and see at once which
+ones the model passes. Here, a single number was set to 0, and the model lost two of three questions that the original
+gets right. The list is kept for next time, and you can save it as a file to share.
+
+<img src="docs/screenshots/checks.png" width="595" alt="Three questions with the replies of the edited and the original model. The edited model passes one, the original all three.">
+
+**Blend two models.** A slider mixes the open model with a second one and shows which of your questions each mix wins
+and loses. We tried it on real models: [two that both worked made a mix that knew nothing](docs/blend-story/README.md).
+You can try blends out, but not save them.
+
 **Keep what you made.**
 
 - A **preset** is a small file with your list of edits. Anyone with the same model can load it and get
@@ -138,10 +150,10 @@ WeightPad saves your unfinished edits as you work and brings them back at the ne
 - **Memory:** 8 GB is enough for the smaller models below.
 - **Disk:** about 2 GB free for the installation (it uses about 1.4 GB), plus the models.
 
-WeightPad is developed on Linux. Windows is new: every change is tested on it automatically, but nobody has
-worked with it there for long. **The Mac version is a first try that hasn't run on a real Mac yet.** If something
-doesn't work, please
-[tell us](CONTRIBUTING.md#reporting-a-problem). AI agents can't connect on Windows yet.
+WeightPad is developed on Linux. The Windows and Mac versions are newer. Every change is tested on Windows
+automatically, and on a real Mac with an M2 chip WeightPad set itself up and passed all its tests, but nobody has worked
+with it on either for long. If something doesn't work, please [tell us](CONTRIBUTING.md#reporting-a-problem). AI agents
+can't connect on Windows yet.
 
 These are the recommended models. All have the Apache-2.0 licence and download without an account.
 
@@ -156,6 +168,19 @@ These are the recommended models. All have the Apache-2.0 licence and download w
 
 The memory figures are estimates. The Models window compares them with your computer and warns you
 about models that don't fit.
+
+## Without the window
+
+Two commands test a model in the terminal, for scripts and automatic tests. They only use models that are already on your
+computer, and the exit code says whether the model passed.
+
+```bash
+./run.sh check Qwen/Qwen2.5-0.5B-Instruct my-checks.json   # ask the questions you saved from “Your own checks”
+./run.sh health Qwen/Qwen2.5-0.5B-Instruct                 # look for broken numbers
+```
+
+`check` can also compare with a second model (`--against`) or try a preset first (`--preset`). Add `--json` to either for a
+result that other programs can read, or `--help` for everything they can do. This is for Linux and macOS.
 
 ## App menu entry
 
@@ -343,5 +368,3 @@ A second model is read from its own files each time it answers, and the open mod
 Copyright © 2026 jahames. WeightPad is free software under the
 [GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later). The icons were
 drawn for this project and have the same licence; see [NOTICE](NOTICE).
-
-WeightPad was built with the help of an AI coding assistant (Claude).

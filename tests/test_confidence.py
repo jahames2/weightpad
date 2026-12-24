@@ -48,6 +48,7 @@ def talk(store, settings, monkeypatch, watched):
 
 @pytest.mark.parametrize("settings", [GREEDY, SAMPLED, WILD], ids=["greedy", "sampled", "wild"])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16], ids=str)
+@pytest.mark.usefixtures("safe_maths")
 def test_replies_are_identical_with_and_without_it(chat_store, monkeypatch, settings, dtype):
     chat_store.attach(build_chat_model().to(dtype), build_tokenizer(), "tiny")
     chat_store.push({"op": "noise", "targets": list(chat_store.params), "strength": 1.0, "seed": 1})

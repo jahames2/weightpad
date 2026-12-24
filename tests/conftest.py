@@ -43,6 +43,21 @@ real_fonts = pytest.mark.skipif(sys.platform == "win32" and os.environ["QT_QPA_P
                                 reason="without a screen, Windows gives Qt no fonts to measure")
 
 
+@pytest.fixture
+def safe_maths(dtype):
+    """For tests that let a bfloat16 model answer. On some Windows machines with an Intel Xeon 8573C, a library in torch
+    (oneDNN) crashes Python with an illegal instruction then, so those cases use torch's own code. WeightPad itself
+    always opens models in float32, which works there."""
+    if dtype != torch.bfloat16:
+        yield
+        return
+    before = torch.backends.mkldnn.set_flags(False)[0]
+    try:
+        yield
+    finally:
+        torch.backends.mkldnn.set_flags(before)
+
+
 @pytest.fixture(autouse=True)
 def private_home(tmp_path_factory, monkeypatch):
     """Fresh home, settings, cache and model folders for this test only."""

@@ -476,6 +476,7 @@ class MessageBubble(QFrame):
 
     edit_requested = Signal(object)
     regenerate_requested = Signal()
+    received_wanted = Signal(object)  # to see the exact text this reply is an answer to
     retry_requested = Signal(object)  # with one setting changed
 
     def __init__(self, speaker_role: str, speaker: str):
@@ -511,7 +512,8 @@ class MessageBubble(QFrame):
         head.addSpacing(12)
         head.addStretch(1)
         user = speaker_role == "you"
-        self.edit_btn = self.regenerate_btn = None
+        self.edit_btn = self.regenerate_btn = self.received_btn = None
+        self.received: list[dict] = []  # the messages the model was given for this reply
         if user:
             self.edit_btn = ActionButton(self, "edit", "Edit this message and send it again from here")
             self.edit_btn.clicked.connect(self._ask_edit)
@@ -521,6 +523,10 @@ class MessageBubble(QFrame):
             self.regenerate_btn.clicked.connect(self.regenerate_requested)
             self.regenerate_btn.hide()
             head.addWidget(self.regenerate_btn)
+            self.received_btn = ActionButton(self, "markers", "See exactly what the model received for this reply")
+            self.received_btn.clicked.connect(self._ask_received)
+            self.received_btn.hide()
+            head.addWidget(self.received_btn)
         self.copy_btn = ActionButton(self, "copy", "Copy this message" if user else "Copy this reply")
         self.copy_btn.clicked.connect(self.copy)
         head.addWidget(self.copy_btn)
@@ -701,10 +707,10 @@ class MessageBubble(QFrame):
 
     # --- actions
     def has_focus(self) -> bool:
-        return any(b.hasFocus() for b in (self.edit_btn, self.regenerate_btn, self.copy_btn) if b)
+        return any(b.hasFocus() for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn) if b)
 
     def update_actions(self):
-        for b in (self.edit_btn, self.regenerate_btn, self.copy_btn):
+        for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn):
             if b:
                 b.update()
 
@@ -731,8 +737,15 @@ class MessageBubble(QFrame):
         if self.loop_card:
             self.loop_card.retry.setEnabled(not locked)
 
+    def set_received(self, messages: list[dict]):
+        self.received = messages
+        self.received_btn.setVisible(bool(messages))
+
     def _ask_edit(self):
         self.edit_requested.emit(self)
+
+    def _ask_received(self):
+        self.received_wanted.emit(self)
 
     def copy(self):
         QGuiApplication.clipboard().setText(self._text)
@@ -757,7 +770,7 @@ class MessageBubble(QFrame):
         self.note_label.setStyleSheet(f"color: {theme.hex_('warning')};")
         self.verdict_label.setStyleSheet(f"color: {theme.hex_('edited')}; font-weight: 600;")
         self.facts_label.setStyleSheet(f"color: {theme.hex_('muted')};")
-        for b in (self.edit_btn, self.regenerate_btn, self.copy_btn):
+        for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn):
             if b:
                 b.retint()
         if self.loop_card:

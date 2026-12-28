@@ -257,6 +257,12 @@ class ModelStore(Leasable):
                 self._unpacked[name] = weakref.ref(full)
             return as_table(torch.from_numpy(full))
 
+    def original_numbers(self, name: str) -> torch.Tensor:
+        """The original numbers in the tensor's own shape and type, edited or not. Read only."""
+        with self._swap_lock:
+            o = self.originals.get(name)
+            return self._numbers(name) if o is None else o.to(self.params[name].dtype)
+
     def edited_names(self) -> set[str]:
         """Tensors that an edit in the list works on, and damaged ones."""
         return set(self._chains) | self._damaged

@@ -165,7 +165,7 @@ def build_actions(win):
     win.a_save = A("save_preset", "Save preset…", win.save_preset, "save", QKeySequence.Save,
                    "Save your edits as a small preset file", model)
     win.a_load = A("load_preset", "Load preset…", win.load_preset, "load", QKeySequence.Open,
-                   "Load a saved preset", idle)
+                   "Load a saved preset, or a picture that someone made with WeightPad", idle)
     win.a_presets = A("presets", "Browse presets…", win.edits.browse_presets, "sparkle", "Ctrl+Shift+O",
                       "See every example and saved preset, and what it did to its model", idle)
     win.a_export = A("save_model", "Save model as…", win.export_model, "export", "Ctrl+Shift+S",
@@ -232,7 +232,10 @@ def build_actions(win):
             ("influence", "Which words mattered?", "highlight", "See which parts of your text the answer depended on"),
             ("received", "What the model really receives", "markers",
              "See the exact text the model gets, and what a wrong chat format does to its answer"),
-            ("blind", "Blind taste test", "blind", "Tell two models apart without their names"))]
+            ("blind", "Blind taste test", "blind", "Tell two models apart without their names"),
+            ("share", "Share as a picture…", "picture",
+             "A picture of an answer before and after your edits, with the edits inside the file"))]
+    win.a_share = win.experiment_actions[-1]
     win.a_report = A("save_report", "Save a report…", win.save_report, "report", None,
                      "One file with your edits, what they changed and the results of your experiments", model)
     win.a_break = A("first_break", "Break your first AI", lambda: win.first_break.start(), "sparkle", None,
@@ -260,7 +263,7 @@ def build_menus(win):
     f.setToolTipsVisible(True)
     _fill(f, win.a_models, win.a_open_file, win.a_open_dir, win.a_open_hf)
     win.recent_models_menu = f.addMenu("Recent models")
-    _fill(f, win.a_close_model, None, win.a_save, win.a_load, win.a_presets)
+    _fill(f, win.a_close_model, None, win.a_save, win.a_share, win.a_load, win.a_presets)
     win.recent_presets_menu = f.addMenu("Recent presets")
     for menu, fill in ((win.recent_models_menu, win.models.fill_recent_menu),
                        (win.recent_presets_menu, win.edits.fill_recent_menu)):

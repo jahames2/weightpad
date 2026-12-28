@@ -29,6 +29,7 @@ from .lens_view import LensPage
 from .received_view import ReceivedPage
 from .report import save_report
 from .scoring import AnalysisError
+from .share_view import SharePage
 from .sweep_view import SweepPage
 
 CARDS = [
@@ -50,6 +51,8 @@ CARDS = [
      "See the exact text the AI gets, hidden markers included, and what a wrong format does to its answer."),
     ("blind", "blind", "Blind taste test",
      "Read two replies without names and pick the one from your model."),
+    ("share", "picture", "Share as a picture",
+     "One answer before and after your edits, as a picture to post. Dropped into WeightPad, it brings the edits along."),
 ]
 REPORT_FILTERS = "Web page (*.html);;Markdown text (*.md)"
 
@@ -118,7 +121,7 @@ class ExperimentsView(QWidget):
         self.pages = {"health": HealthPage(store), "checks": ChecksPage(store), "blend": BlendPage(store),
                       "sweep": SweepPage(store), "layers": LayersPage(store), "lens": LensPage(store),
                       "influence": InfluencePage(store), "received": ReceivedPage(store),
-                      "blind": BlindPage(store)}
+                      "blind": BlindPage(store), "share": SharePage(store)}
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_landing())
         for page in self.pages.values():
@@ -159,6 +162,7 @@ class ExperimentsView(QWidget):
         self.cards["influence"].button.clicked.connect(self._open_influence)
         self.cards["received"].button.clicked.connect(self._open_received)
         self.cards["blind"].button.clicked.connect(self._open_blind)
+        self.cards["share"].button.clicked.connect(self._open_share)
 
         self.report_card = LandingCard("report", "Save a report",
                                        "One file with your edits, what they changed and the results from this page, to "
@@ -195,6 +199,8 @@ class ExperimentsView(QWidget):
     # --- moving around
     def open_experiment(self, key: str):
         """Show the page of "health", "checks", "blend", "sweep" and so on, as in CARDS."""
+        if key == "share" and self._chat:
+            self.pages[key].suggest([m["content"] for m in self._chat()["edited"] if m["role"] == "user"])
         self.stack.setCurrentWidget(self.pages[key])
         self.pages[key].back_button.setFocus()
 
@@ -231,6 +237,9 @@ class ExperimentsView(QWidget):
 
     def _open_blind(self):
         self.open_experiment("blind")
+
+    def _open_share(self):
+        self.open_experiment("share")
 
     def _update(self):
         loaded = self.store.loaded

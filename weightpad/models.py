@@ -29,6 +29,7 @@ from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
 from . import saving, system
+from .picture import SUFFIXES as PICTURES
 
 GB = 1e9
 HF_HOSTS = {"huggingface.co", "www.huggingface.co", "hf.co"}
@@ -289,6 +290,9 @@ def local_source(path: str) -> Source:
         if p.name == "config.json" or p.suffix.lower() in (".safetensors", ".bin"):
             p = p.parent
         else:
+            if p.suffix.lower() in PICTURES:
+                raise SourceError(f"“{p.name}” is a picture, not a model. If someone shared an experiment in it, open it "
+                                  "with File → Load preset, or drop it on WeightPad's main window.")
             raise SourceError(f"WeightPad can't open “{p.name}”. Choose a .gguf file, or a model folder "
                               "(one with a config.json file and .safetensors files).")
     check_folder(p)

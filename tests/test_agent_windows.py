@@ -11,16 +11,16 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from agent_helpers import *  # noqa: F403
+from PySide6.QtNetwork import QLocalServer
+from window_helpers import *  # noqa: F403
 
-if sys.platform != "win32":
-    pytest.skip("this is how Windows does it", allow_module_level=True)
+from weightpad import agent_bridge
+from weightpad.agents_dialog import launch_command
 
-from agent_helpers import *  # noqa: E402, F403
-from PySide6.QtNetwork import QLocalServer  # noqa: E402
-from window_helpers import *  # noqa: E402, F403
-
-from weightpad import agent_bridge, agent_windows as aw  # noqa: E402
-from weightpad.agents_dialog import launch_command  # noqa: E402
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="this is how Windows does it")
+if sys.platform == "win32":
+    from weightpad import agent_windows as aw
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = agent_bridge.SECRET_NAME

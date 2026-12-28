@@ -164,7 +164,7 @@ def test_everything_waits_for_the_running_job_and_says_why(window):
     load_tiny(window)
     looking = {"go_to_cell", "next_edit", "previous_edit",  # moving around never needs the model
                "experiment_checks", "experiment_blend", "experiment_sweep", "experiment_layers", "experiment_lens",
-               "experiment_influence", "experiment_blind"}
+               "experiment_influence", "experiment_blind", "experiment_share"}
     ruled = [c for c in window.commands if c.rule and c.id not in looking]
     assert len(ruled) >= 14
     for kind, reason in (("chat", "A reply is being written"), ("load", "A model is being opened"),
@@ -325,7 +325,7 @@ def test_experiments_and_the_report_have_commands(window, monkeypatch):
     load_tiny(window)
     asked = []
     monkeypatch.setattr(window.experiments, "save_report", lambda: asked.append(1))
-    for key in ("health", "checks", "blend", "sweep", "layers", "lens", "influence", "blind"):
+    for key in ("health", "checks", "blend", "sweep", "layers", "lens", "influence", "blind", "share"):
         window.commands[f"experiment_{key}"].action.trigger()
         assert window.experiments.stack.currentWidget() is window.experiments.pages[key]
     asked_second = []

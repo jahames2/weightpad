@@ -376,3 +376,11 @@ def test_the_step_that_was_asked_about_is_the_one_undone(connected, agents, qtbo
     w.store.push(fill(UP, 0.5))  # something else ended up on top meanwhile
     q.yes.click()
     assert "changed in the meantime" in connected.result()["error"] and len(w.store.edits) == 2
+
+
+def test_chat_says_where_a_reply_got_stuck(connected, monkeypatch):
+    monkeypatch.setattr("weightpad.agent_tools._reply", lambda *_a: "So. " + "It is a dog. " * 5)
+    assert call(connected, "chat", message="hello")["got_stuck"] == {
+        "edited": {"from_character": 17, "times": 5, "to_the_end": True}}
+    monkeypatch.setattr("weightpad.agent_tools._reply", lambda *_a: "Paris.")
+    assert "got_stuck" not in call(connected, "chat", message="hello")

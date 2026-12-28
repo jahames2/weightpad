@@ -97,6 +97,10 @@ class Recorder:
             self._texts[token] = self.tokenizer.decode([*self._before, token])[len(before):]
         return self._texts[token]
 
+    def tokens(self, reply: str) -> list[tuple[int, int, float]]:
+        """Where each token of the reply is, and how sure the model was of it."""
+        return [(s.start, min(s.end, len(reply)), s.chance) for s in self._steps if s.start < len(reply)]
+
     def words(self, reply: str) -> list[Word]:
         """The words of the reply, which can be shorter than what was written: a model's stop signs are cut off."""
         out, word, waiting = [], [], []

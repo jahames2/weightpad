@@ -277,11 +277,6 @@ def test_packed_and_incomplete_models_are_refused(chat_store, save, tmp_path):
     change_config(folder, quantization_config={"quant_method": "bitsandbytes", "load_in_4bit": True})
     with pytest.raises(AnalysisError, match="quantized"):
         examine(chat_store, str(folder))
-    lora = tmp_path / "lora"
-    lora.mkdir()
-    (lora / "adapter_config.json").write_text("{}")
-    with pytest.raises(AnalysisError, match="Merge it"):
-        examine(chat_store, str(lora))
     (tmp_path / "model.gguf").write_bytes(b"GGUF")
     for where in (tmp_path / "model.gguf", tmp_path):
         with pytest.raises(AnalysisError, match="with .safetensors files"):

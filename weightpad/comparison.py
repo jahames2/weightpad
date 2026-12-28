@@ -6,7 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QProgressBar, QPushButton, QVBoxLayout
 
-from . import memory, reference, system, theme
+from . import lora, memory, models, reference, system, theme
 from .actions import NO_MODEL_TIP, try_later
 from .edits import EditError
 from .health_view import PlaceBox, models_here
@@ -18,6 +18,9 @@ from .scoring import AnalysisError
 HOW_IT_WORKS = ("Both models answer the same questions side by side. What changed, the Map and three of the "
                 "experiments then show how they differ. The second one is only read: your edits and both models' files "
                 "stay as they are, and Undo still brings back your own model's numbers.")
+LORAS = ("A LoRA works too. That is a small add-on that many training programs make instead of a whole model. Choose "
+         "its folder, and WeightPad works it into the open model's original numbers while it answers. This is only for "
+         "trying it out: a model can't be saved with a LoRA in it.")
 
 
 class SecondModelDialog(QDialog):
@@ -34,6 +37,7 @@ class SecondModelDialog(QDialog):
         v.setSpacing(12)
         v.addWidget(make_label(f"Compare {mine} with another model", "heading"))
         v.addWidget(make_label(HOW_IT_WORKS, "muted"))
+        v.addWidget(make_label(LORAS, "muted"))
         label = make_label("The other model", "title")
         v.addWidget(label)
         self.place = PlaceBox("The other model", "Choose a model")
@@ -69,7 +73,8 @@ class SecondModelDialog(QDialog):
         """Offer only the models that look as if they fit, and start with the one the open model was made from."""
         others = [(where, name) for where, name in models_here() if where != self.store.model_id]
         fit = [(where, name) for where, name in others if reference.might_fit(self.store, where)]
-        self.place.fill(fit)
+        addons = [(where, f"{name} (LoRA)") for where, name in models.loras_here() if lora.might_fit(self.store, where)]
+        self.place.fill(fit + addons)
         base = reference.trained_from(self.store)
         ids = [where for where, _name in fit]
         if base in ids or len(ids) == 1:
@@ -80,7 +85,7 @@ class SecondModelDialog(QDialog):
         elif base:
             lines.append(f"The files of {mine} say that it was made from {base}, which isn't on this computer. The "
                          f"Models window can download it. After that, open {mine} again and come back here.")
-        elif not fit:
+        elif not fit and not addons:
             lines.append(f"None of the other models on this computer is built like {mine}. Download the one it was "
                          "trained from in the Models window, or choose a folder.")
         hidden = len(others) - len(fit)
@@ -213,6 +218,12 @@ class ComparisonController(QObject):
         self.store.set_second(second)
         self.refresh()
         self.win.chat.compare.setChecked(True)
+        if isinstance(second, lora.LoraModel):
+            n = len(second.changes)
+            self.message.emit(f"Comparing with {second.name}, which changes {n:,} of {len(self.store.params):,} "
+                              f"table{'' if n == 1 else 's'}. Ask both something in the chat, or see how they differ "
+                              "under What changed and Map.", "success", 7000)
+            return
         self.message.emit(f"Comparing with {second.name}. Ask both something in the chat, or see how they differ under "
                           "What changed and Map.", "success", 7000)
 

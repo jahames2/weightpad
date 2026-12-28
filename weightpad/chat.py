@@ -621,7 +621,7 @@ class ChatPanel(QWidget):
             button.setToolTip(f"Stop comparing with {second.name}")
             button.setAccessibleName(button.toolTip())
             self.format_note.setText(names_of(self.store).note)
-        self.format_note.setVisible(comparing and second is not None and not second.same_format)
+        self.format_note.setVisible(comparing and second is not None and bool(self.format_note.text()))
 
     def _answered(self, pane) -> int:
         return sum(m["role"] == "assistant" for m in self.histories[pane])

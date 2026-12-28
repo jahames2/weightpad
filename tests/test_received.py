@@ -42,7 +42,8 @@ def test_markers_are_what_the_model_reads_as_one_piece(chat_store):
 def test_a_template_that_changes_the_words(chat_store):
     """One that looks into the messages: the words are searched for instead."""
     tok = chat_store.tokenizer
-    tok.chat_template = "{% for m in messages %}<{{ m['content'].split('#')[-1] }}{{ 'x' * m['content']|length }}>{% endfor %}"
+    tok.chat_template = ("{% for m in messages %}<{{ m['content'].split('#')[-1] }}{{ 'x' * m['content']|length }}>"
+                         "{% endfor %}")
     pieces = look(tok, messages_of("", "hello"))
     assert pieces == [Piece(FORMAT, "<"), Piece(YOURS, "hello"), Piece(FORMAT, "xxxxx>")]
     assert text_of(look(tok, messages_of("", "a#b"))) == "<bxxx>"
@@ -107,7 +108,8 @@ def test_text_that_cannot_be_used(chat_store):
 
 
 def made_up(*wrong):
-    return ReceivedResult("", "Q", True, "ChatML", [Trial(RIGHT, [], 5, "Yes.", True, side=Side("", drops=[0.0])), *wrong])
+    right = Trial(RIGHT, [], 5, "Yes.", True, side=Side("", drops=[0.0]))
+    return ReceivedResult("", "Q", True, "ChatML", [right, *wrong])
 
 
 def test_what_the_results_say():
@@ -120,5 +122,7 @@ def test_what_the_results_say():
     assert text.startswith("The answer changed in 2 of the 3 wrong formats. In one of them, the model was still")
     r = made_up(same, marked, endless)
     assert verdict(r, same).startswith("The same answer.") and "likelier here" in verdict(r, same)
+    silent = Trial(FOREIGN, [], 5, "", True, side=Side("", drops=[2.0]))
+    assert verdict(made_up(silent), silent).startswith("No answer. It stopped")
     assert "with a marker in the answer" in verdict(r, marked) and "just as likely" in verdict(r, marked)
     assert "still writing after 60 tokens" in verdict(r, endless) and "86% less likely" in verdict(r, endless)

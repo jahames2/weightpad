@@ -211,8 +211,8 @@ class TrialCard(QFrame):
 
 class ReceivedPage(ExperimentPage):
     TITLE = "What the model really receives"
-    LEAD = (f"{LEAD} Below is the exact text for your question. Then see what a wrong format does to the answer, which is "
-            "a common reason why a good model acts up in an app.")
+    LEAD = (f"{LEAD} Below is the exact text for your question. Then see what a wrong format does to the answer, which "
+            "is a common reason why a good model acts up in an app.")
     START = "Try wrong formats"
     REASON = "The model is answering in different formats…"
 
@@ -263,8 +263,8 @@ class ReceivedPage(ExperimentPage):
             pieces = look(tok, messages)
         except Exception:  # noqa: BLE001 - templates raise all kinds of errors
             self.preview.show_pieces([])
-            self.notes.setText("This model's own chat format has a mistake in it, so there is no text to show. Get a fresh "
-                               "copy of the model, or choose another one.")
+            self.notes.setText("This model's own chat format has a mistake in it, so there is no text to show. Get a "
+                               "fresh copy of the model, or choose another one.")
         else:
             self.preview.show_pieces(pieces)
             self.notes.setText(notes(tok, messages, pieces))

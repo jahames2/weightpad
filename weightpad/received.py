@@ -25,8 +25,8 @@ MARKER, FORMAT, YOURS, REPLY = "marker", "format", "yours", "reply"  # what a pi
 RIGHT, BARE, NO_START, FOREIGN, SPELLED = "right", "bare", "no_start", "foreign", "spelled"
 REPLY_TOKENS = 60
 HIDDEN_WORDS = 4   # from so many on, words that the format adds are more than the name of who is speaking
-HINT = ("The answers use no randomness, so only the format makes the difference. A right format doesn't make an answer "
-        "true. WeightPad can't look inside other apps. If a model that works well here gives strange answers or doesn't "
+HINT = ("The answers use no randomness, so only the format makes the difference. A right format doesn't make an "
+        "answer true. WeightPad can't look inside other apps. If a model that works well here gives strange answers or doesn't "
         "stop in another app, check the chat format (also called the chat template) there.")
 
 # The formats of other models, for a model that wasn't trained on them.
@@ -198,8 +198,8 @@ def _checked(store, instructions: str, question: str):
     size = max(len(ids) for _format, _pieces, ids in attempts)
     most = min(LONGEST, config_limit(store.model.config) or LONGEST) - REPLY_TOKENS
     if size > most:
-        raise AnalysisError(f"This text is too long: with its markers it can have {size:,} tokens (pieces of words), and "
-                            f"up to {most:,} can be used here. Make it shorter and try again.")
+        raise AnalysisError(f"This text is too long: with its markers it can have {size:,} tokens (pieces of words), "
+                            f"and up to {most:,} can be used here. Make it shorter and try again.")
     return attempts
 
 
@@ -278,7 +278,9 @@ def verdict(result: ReceivedResult, trial: Trial) -> str:
         return stop
     same, shown = trial.reply == right.reply, _TYPED.sub("", trial.reply).strip()
     first = "The same answer." if same else "Another answer."
-    if not same and shown == right.reply:
+    if not trial.reply:
+        first = "No answer."
+    elif not same and shown == right.reply:
         first = "The same words, but with a marker in the answer that people would see."
     share = trial.side.share(0)
     if share_text(share) == "0%":
@@ -302,8 +304,8 @@ def finding(result: ReceivedResult) -> str:
         return "The model answered in the right format only." + early
     changed = [t for t in wrong if t.broken or t.reply != right.reply]
     if not changed:
-        return ("The answer stayed the same in every wrong format. This question doesn't show a difference, but another "
-                "one may.") + early
+        return ("The answer stayed the same in every wrong format. This question doesn't show a difference, but "
+                "another one may.") + early
     if len(wrong) == 1:
         text = "The answer changed in the wrong format."
     elif len(changed) == len(wrong):

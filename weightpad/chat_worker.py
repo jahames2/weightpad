@@ -23,6 +23,7 @@ from . import models
 from .confidence import Recorder, Word
 from .diff import Cancelled
 from .edits import EditError
+from .loops import Loop, find_loop
 from .prompting import PromptTooLong, context_limit, fit_prompt, model_sampling
 from .scoring import AnalysisError
 
@@ -149,6 +150,7 @@ class ReplyInfo:
     ending: str = "finished"       # or "stopped", "length" (the length setting), "full" (the model's limit)
     messages: list[dict] = field(default_factory=list)  # what it answered, without what no longer fitted
     words: list[Word] = field(default_factory=list)  # how sure it was of each, once the reply is there
+    loop: Loop | None = None       # where it got stuck and only repeated itself
 
     @property
     def speed(self) -> float | None:
@@ -299,6 +301,7 @@ class GenWorker(QThread):
         elif cut == len(out) and int(ids[0, -1]) not in (ends if isinstance(ends, list) else [ends]):
             info.ending = "length" if longest == s["max_tokens"] else "full"
         info.words = sure.words(out[:cut])
+        info.loop = find_loop(out[:cut], sure.tokens(out[:cut]))
         return None if info.ending == "stopped" and not out[:cut].strip() else out[:cut]
 
     def _answer(self, pane, settings, queue=()):

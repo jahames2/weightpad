@@ -89,18 +89,18 @@ class Tables:
         self.name, self.sizes, self.read = name, sizes, read
         self._short: dict[str, str | None] = {}
         for full in sizes:
-            short = _short(full)
-            self._short[short] = None if short in self._short else full  # two of them: can't tell which is meant
+            key = short(full)
+            self._short[key] = None if key in self._short else full  # two of them: can't tell which is meant
 
     def partner(self, name: str) -> str | None:
         """The table that `name` in another version of this model belongs to."""
-        found = name if name in self.sizes else self._short.get(_short(name))
-        if found is None and _short(name) == LAST:
+        found = name if name in self.sizes else self._short.get(short(name))
+        if found is None and short(name) == LAST:
             found = self._short.get(FIRST) or self._short.get("wte.weight")
         return found
 
 
-def _short(name: str) -> str:
+def short(name: str) -> str:
     return _WRAPPERS.sub("", name)
 
 
@@ -149,6 +149,7 @@ class SecondModel:
     generation: object                       # its own GenerationConfig, which says how its replies end
     limit: int | None                        # how many tokens it can read at once
     same_format: bool                        # it expects a chat to be written down the way the open model does
+    warning: str = ""                        # anything else to know about its replies
 
     @property
     def key(self) -> str:
@@ -157,7 +158,7 @@ class SecondModel:
 
     def check_files(self):
         """Raise AnalysisError if the files aren't the ones that were examined."""
-        if _stamps(path for path, _size, _time in self.files) != self.files:
+        if stamps(path for path, _size, _time in self.files) != self.files:
             raise AnalysisError(f"The files of “{self.name}” were moved, deleted or changed since you chose it. Choose "
                                 "it again under View → Compare with another model, or stop comparing with it.")
 
@@ -169,7 +170,7 @@ class SecondModel:
             def read(name: str) -> torch.Tensor:
                 t = tables.read(self.partners[name])
                 if t is None:
-                    raise _packed(self.name)
+                    raise packed(self.name)
                 return t
 
             yield read
@@ -214,10 +215,11 @@ def names_of(store) -> Names:
     if second is None:
         return Names()
     edited = bool(store.edited_names())
-    mine, other = _opened_name(store), second.name
+    mine, other = opened_name(store), second.name
     note = "" if second.same_format else (
         f"{other} expects chats in another format. Here both models get the open model's, so it may answer a little "
         "differently than it does by itself.")
+    note = " ".join(filter(None, (note, second.warning)))
     return Names(f"{mine}, with your edits" if edited else mine, other if other != mine else f"{other} (second model)",
                  "your edited model" if edited else _short_name(mine),
                  _short_name(other) if other != mine else "the second model", second.key, note)
@@ -227,7 +229,7 @@ def _short_name(name: str) -> str:
     return name if len(name) <= 40 else f"{name[:22]}…{name[-17:]}"
 
 
-def _stamps(paths) -> tuple[tuple[Path, int, int], ...]:
+def stamps(paths) -> tuple[tuple[Path, int, int], ...]:
     out = []
     for path in paths:
         try:
@@ -239,7 +241,7 @@ def _stamps(paths) -> tuple[tuple[Path, int, int], ...]:
     return tuple(out)
 
 
-def _packed(name: str) -> AnalysisError:
+def packed(name: str) -> AnalysisError:
     return AnalysisError(f"The numbers of “{name}” are packed (quantized), so they can't be compared. Choose the "
                          "version of this model that isn't packed.")
 
@@ -258,7 +260,7 @@ def _is_gguf(name: str) -> AnalysisError:
 
 
 def _folder(where: str) -> tuple[str, Path]:
-    """The name and folder of a complete model on this computer that is stored as .safetensors files."""
+    """The name and folder of a complete model, or of a LoRA, on this computer that is stored as .safetensors files."""
     if where.lower().endswith(".gguf"):
         raise _is_gguf(system.last_part(where))
     try:
@@ -268,13 +270,12 @@ def _folder(where: str) -> tuple[str, Path]:
                                 "choose it here.")
         if path.suffix.lower() == ".safetensors" and path.is_file():
             path = path.parent
+        if models.is_lora(path):
+            return path.name, path
         name = path.name if system.is_path(where) else system.last_part(where)
         if not path.is_dir():
             raise AnalysisError(f"“{path}” isn't there any more. It may have been moved or deleted. Choose it again.")
         if not (path / "config.json").is_file():
-            if (path / "adapter_config.json").is_file():
-                raise AnalysisError(f"“{name}” is only an add-on (a LoRA), not a whole model. Merge it into its model "
-                                    "first, then choose the merged model.")
             if any(path.glob("*.gguf")):
                 raise _is_gguf(name)
         models.check_folder(path, name)
@@ -296,7 +297,7 @@ def _config(name: str, folder: Path):
         raise AnalysisError(f"The settings file (config.json) of “{name}” can't be read. Get a fresh copy of the "
                             f"model. ({type(ex).__name__})") from None
     if getattr(config, "quantization_config", None):
-        raise _packed(name)
+        raise packed(name)
     return config
 
 
@@ -327,7 +328,7 @@ def _different_setting(mine, theirs) -> str | None:
 
 def _check_build(store, name: str, config):
     """Raise AnalysisError unless both models calculate in exactly the same way."""
-    mine, opened = store.model.config, _opened_name(store)
+    mine, opened = store.model.config, opened_name(store)
     advice = f"Choose the model that “{opened}” was trained from, or another one that was trained from the same model."
     if mine.model_type != config.model_type:
         raise AnalysisError(f"“{name}” is another kind of model ({config.model_type}) than “{opened}” "
@@ -344,11 +345,11 @@ def _check_build(store, name: str, config):
                             f"{advice}")
 
 
-def _opened_name(store) -> str:
+def opened_name(store) -> str:
     return system.last_part(store.model_id or "") or "the open model"
 
 
-def _check_words(store, name: str, folder: Path) -> bool:
+def check_words(store, name: str, folder: Path) -> bool:
     """Raise AnalysisError unless both know the same word pieces. Returns whether their chat formats are the same."""
     from transformers import AutoTokenizer
 
@@ -358,9 +359,9 @@ def _check_words(store, name: str, folder: Path) -> bool:
         raise AnalysisError(f"The tokenizer files of “{name}” can't be read. Get a fresh copy of the model. "
                             f"({type(ex).__name__})") from None
     if tok.get_vocab() != store.tokenizer.get_vocab():
-        raise AnalysisError(f"“{name}” and “{_opened_name(store)}” cut text into different word pieces, so they can't "
+        raise AnalysisError(f"“{name}” and “{opened_name(store)}” cut text into different word pieces, so they can't "
                             "read the same chat. Choose a model that uses the same ones, such as the one that "
-                            f"“{_opened_name(store)}” was trained from.")
+                            f"“{opened_name(store)}” was trained from.")
     return tok.chat_template == store.tokenizer.chat_template
 
 
@@ -368,23 +369,23 @@ def _partners(store, tables: Tables, config, cancel) -> dict[str, str]:
     """The table of the second model that belongs to each table of the open one."""
     out = {name: tables.partner(name) for name in store.params}
     wrong = [n for n, p in store.params.items() if out[n] is None or tables.sizes[out[n]] != list(p.shape)]
-    own_last = next((t for t in tables.sizes if _short(t) == LAST), None)
+    own_last = next((t for t in tables.sizes if short(t) == LAST), None)
     if not own_last and config.tie_word_embeddings is False:
         wrong.append(LAST)
     if wrong:
         raise AnalysisError(f"“{tables.name}” has no table that fits “{wrong[0]}”"
                             f"{f' and {len(wrong) - 1:,} others' if len(wrong) > 1 else ''}. Its files may be "
                             "incomplete: get a fresh copy, or choose another model.")
-    if own_last and not any(_short(n) == LAST for n in store.params):  # here one table does both jobs
+    if own_last and not any(short(n) == LAST for n in store.params):  # here one table does both jobs
         first = tables.partner(FIRST)
         check_cancel(cancel)
         a, b = tables.read(first), tables.read(own_last)
         if a is None or b is None:
-            raise _packed(tables.name)
+            raise packed(tables.name)
         if a.shape != b.shape or not torch.equal(a, b.to(a.dtype)):
             raise AnalysisError(f"“{tables.name}” uses separate tables for reading and for writing words, and "
-                                f"“{_opened_name(store)}” uses one table for both. Close this window, open "
-                                f"“{tables.name}” instead, and compare it with “{_opened_name(store)}”.")
+                                f"“{opened_name(store)}” uses one table for both. Close this window, open "
+                                f"“{tables.name}” instead, and compare it with “{opened_name(store)}”.")
     return out
 
 
@@ -405,21 +406,26 @@ def _ends(generation) -> list[int]:
 
 def examine(store, where: str, progress=None, cancel=None) -> SecondModel:
     """Check that the model `where` (a model id, or a folder) can be compared with the open one, and look at every
-    number of it. Raises AnalysisError, with what to do, if not. The caller holds the open model's lease."""
+    number of it. A LoRA is worked into the open model. Raises AnalysisError, with what to do, if it can't be compared.
+    The caller holds the open model's lease."""
     problem = cant_compare(store)
     if problem:
         raise AnalysisError(problem)
     name, folder = _folder(where)
+    if models.is_lora(folder):
+        from .lora import examine_lora
+
+        return examine_lora(store, where, folder, progress, cancel)
     config = _config(name, folder)
     _check_build(store, name, config)
-    same_format = _check_words(store, name, folder)
+    same_format = check_words(store, name, folder)
     check_cancel(cancel)
     store.check_room_for_second(name)
     generation = _generation(folder, config)
     if not same_format:  # it is asked in the open model's format, so it may also end a reply the way that one does
         generation.eos_token_id = list(dict.fromkeys(_ends(generation) + _ends(store.model.generation_config))) or None
     settings = [p for p in (folder / "config.json", folder / "generation_config.json") if p.is_file()]
-    files = _stamps(table_files(str(folder))[1] + settings)
+    files = stamps(table_files(str(folder))[1] + settings)
     with open_files(str(folder)) as tables:
         tables.name = name  # a downloaded model's folder is only called after its version
         partners = _partners(store, tables, config, cancel)
@@ -429,7 +435,7 @@ def examine(store, where: str, progress=None, cancel=None) -> SecondModel:
                 progress(i, len(partners), "")
             t = tables.read(table)
             if t is None:
-                raise _packed(name)
+                raise packed(name)
             if not math.isfinite(t.sum(dtype=torch.float64).item()):
                 raise AnalysisError(f"“{name}” is broken: some of its numbers are NaN or infinity, so its replies "
                                     "would be nonsense. Tools → Model health check shows how bad it is. Get a fresh "

@@ -42,6 +42,7 @@ GGUF_BYTES_PER_PARAM = {"F32": 4.0, "F16": 2.0, "BF16": 2.0, "Q8": 1.07, "Q6": 0
 GGUF_HELPER_RE = re.compile(r"mmproj|imatrix\.gguf$", re.I)  # image parts, calibration data: not whole models
 SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.(?:gguf|safetensors)$", re.I)
 WEIGHTS, WEIGHTS_INDEX = "model.safetensors", "model.safetensors.index.json"
+LORA_WEIGHTS, LORA_SETTINGS = "adapter_model.safetensors", "adapter_config.json"
 # Small files a chat needs. If the model has them on Hugging Face, a finished download has them too.
 SMALL_FILES = {"config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "tokenizer.model",
                "vocab.json", "merges.txt", "special_tokens_map.json", "added_tokens.json", "chat_template.jinja",
@@ -315,7 +316,7 @@ def weight_files(folder: Path) -> tuple[list[str], list[str]]:
     if (folder / WEIGHTS).is_file():
         return [WEIGHTS], []
     if (folder / WEIGHTS_INDEX).is_file():
-        index = _read_json(folder / WEIGHTS_INDEX)
+        index = read_json(folder / WEIGHTS_INDEX)
         parts = (index or {}).get("weight_map")
         if not isinstance(parts, dict) or not parts:
             return [], [WEIGHTS_INDEX]
@@ -345,6 +346,8 @@ def check_tokenizer(names, model: str) -> None:
 def check_folder(p: Path, name: str | None = None) -> None:
     """Raise SourceError unless the folder holds a complete, usable text-generation model."""
     name = name or p.name
+    if is_lora(p):
+        raise NotATextModel(lora_text(name, lora_base(p)))
     if not (p / "config.json").is_file():
         ggufs = sorted(p.glob("*.gguf"))
         if len(ggufs) == 1:
@@ -355,7 +358,7 @@ def check_folder(p: Path, name: str | None = None) -> None:
         raise SourceError(f"“{name}” doesn't look like a model folder: it has no config.json file.\n\n"
                           "A model folder holds config.json, tokenizer files and .safetensors files. "
                           "Or choose a single .gguf file instead.")
-    check_config(_read_json(p / "config.json"), name)
+    check_config(read_json(p / "config.json"), name)
     need, missing = weight_files(p)
     if missing and need:
         raise Unfinished(f"“{name}” isn't complete: {len(missing)} of its files "
@@ -367,6 +370,44 @@ def check_folder(p: Path, name: str | None = None) -> None:
         raise Unfinished(f"“{name}” has a config.json but no model weights ({missing[0]}). "
                          "The download may be incomplete: finish it, or choose another folder.")
     check_tokenizer({f.name for f in p.iterdir() if f.is_file()}, name)
+
+
+def is_lora(folder: Path) -> bool:
+    """Whether a folder holds a LoRA, a small add-on to a model, and not a whole model."""
+    return (folder / LORA_SETTINGS).is_file() and not weight_files(folder)[0]
+
+
+def base_name(settings) -> str:
+    """The model that a LoRA says it was trained on, or ""."""
+    name = settings.get("base_model_name_or_path") if isinstance(settings, dict) else None
+    return name.strip() if isinstance(name, str) else ""
+
+
+def lora_base(folder: Path) -> str:
+    return base_name(read_json(folder / LORA_SETTINGS))
+
+
+def lora_text(name: str, base: str) -> str:
+    """What to do with a LoRA that somebody tries to open as a model."""
+    which = f"the model it was trained on ({system.last_part(base)})" if base else "the model it was trained on"
+    return (f"“{name}” is a LoRA, a small add-on to a model, so it can't be opened by itself. Open {which} first. Then "
+            "choose View → Compare with another model, and choose the LoRA's folder there.")
+
+
+def loras_here() -> list[tuple[str, str]]:
+    """(id or folder, name) of the LoRAs in the Hugging Face download folder and among the saved models."""
+    found = []
+    try:
+        for d in sorted(hf_cache_dir().glob("models--*")):
+            repo = d.name.removeprefix("models--").replace("--", "/")
+            snap = _snapshot(repo) if REPO_RE.match(repo) else None
+            if snap and is_lora(snap):
+                found.append((repo, repo.split("/")[-1]))
+        if library_dir().is_dir():
+            found += [(str(p), p.name) for p in sorted(library_dir().iterdir()) if p.is_dir() and is_lora(p)]
+    except OSError:
+        pass  # an unreadable folder: those can still be chosen by hand
+    return found
 
 
 def _some(names: list[str], limit: int = 3) -> str:
@@ -396,7 +437,7 @@ def _is_built_in(model_type) -> bool:
     return model_type in CONFIG_MAPPING_NAMES
 
 
-def _read_json(path: Path) -> dict | None:
+def read_json(path: Path) -> dict | None:
     """The JSON object in a file, or None if there isn't a readable one."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -728,6 +769,11 @@ def hub_check(source: Source, api=None) -> HubInfo:
         params = getattr(getattr(info, "safetensors", None), "total", None) or int(size / 2)
         download = sum(v for f, v in files.items() if _matches(f, HUB_PATTERNS))
         return HubInfo(source, download, params, licence, list(HUB_PATTERNS))
+    if LORA_SETTINGS in top:
+        raise SourceError(f"“{source.ref}” is a LoRA, a small add-on to a model, so it can't be opened by itself. "
+                          f"Download its files {LORA_SETTINGS} and {LORA_WEIGHTS} with your browser and put them in a "
+                          "folder. Then open the model it was trained on, choose View → Compare with another model, "
+                          "and choose that folder.")
     choices = gguf_choices(files)
     if choices:
         info = HubInfo(source, licence=licence, choices=choices)
@@ -796,6 +842,8 @@ def _hub_state(repo: str) -> tuple[str, str]:
     has_weights = any(f.endswith(".safetensors") for f in here)
     has_old_weights = any(f.endswith((".bin", ".pt", ".pth")) for f in here)  # listed, with the reason
     started = partial or has_weights or bool(published and published & {WEIGHTS, WEIGHTS_INDEX})
+    if is_lora(snap):
+        return "other", lora_text(repo, lora_base(snap))
     if "config.json" not in here:
         return ("unfinished", unfinished) if started and (partial or here - {".gitattributes"}) else ("absent", "")
     try:
@@ -948,7 +996,7 @@ def _downloaded_model(d: Path) -> LocalModel | None:
     m.state, m.problem = _hub_state(repo)
     if m.state in ("absent", "other"):
         return None
-    cfg = _read_json(snap / "config.json") if snap else None
+    cfg = read_json(snap / "config.json") if snap else None
     m.params, m.cache_per_token = (_folder_params(snap, cfg) if snap else None), cache_per_token(cfg)
     if m.state == "unfinished":
         m.params = _params_from_config(cfg)  # the size of the files says nothing yet
@@ -991,7 +1039,7 @@ def _saved_model(p: Path) -> LocalModel | None:
     if is_file:
         m.params, m.cache_per_token = _gguf_size(p)
     else:
-        cfg = _read_json(p / "config.json")
+        cfg = read_json(p / "config.json")
         m.params, m.cache_per_token = _folder_params(p, cfg), cache_per_token(cfg)
     return m
 
@@ -1295,6 +1343,6 @@ def estimate_params(model_id: str) -> int | None:
             return None
         if src.kind == "hub_gguf":
             return _gguf_size(folder / src.file)[0]
-        return _folder_params(folder, _read_json(folder / "config.json"))
+        return _folder_params(folder, read_json(folder / "config.json"))
     except OSError:
         return None

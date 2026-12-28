@@ -55,7 +55,8 @@ def _parser() -> argparse.ArgumentParser:
     p = commands.add_parser("check", help="ask a model your own questions and see which ones it passes", epilog=CODES)
     p.add_argument("model", help=where)
     p.add_argument("questions", help="a file made with “Save as…” on the page “Your own checks”")
-    p.add_argument("--against", metavar="MODEL", help="ask this model too, and show what got better and what broke")
+    p.add_argument("--against", metavar="MODEL", help="ask this model, or the first one with this LoRA, too, and show "
+                                                     "what got better and what broke")
     p.add_argument("--preset", metavar="FILE", help="make the edits of this preset first, and compare with the "
                                                     "original numbers")
     p.add_argument("--at-least", type=int, metavar="N", help="how many have to pass (all of them if you don't say)")
@@ -120,6 +121,16 @@ def _open(name: str):
     return store, source.display_name
 
 
+def _is_lora(name: str) -> bool:
+    from . import models
+
+    try:
+        folder = models.folder_of(_here(name))
+        return folder is not None and models.is_lora(folder.parent if folder.is_file() else folder)
+    except models.SourceError:
+        return False
+
+
 def _progress(done: int, total: int, text: str):
     if text:
         _say(f"[{done + 1}/{total}] {text}")
@@ -128,7 +139,7 @@ def _progress(done: int, total: int, text: str):
 def _check(args) -> tuple[str, int]:
     from . import checks
     from .preset_io import PresetError, read_preset
-    from .reference import Names
+    from .reference import Names, examine
 
     if args.against and args.preset:
         raise Problem("Use --against or --preset, not both: each of them already says what to compare with.")
@@ -148,8 +159,14 @@ def _check(args) -> tuple[str, int]:
         warnings = store.set_edits(edits)
         if warnings:
             raise Problem(f"This preset doesn't fit this model. {' '.join(warnings)}")
+    addon = bool(args.against) and _is_lora(args.against)
+    if addon:
+        _say("Checking that the LoRA fits…")
+        store.set_second(examine(store, _here(args.against)))
     result = checks.run_checks(store, wanted, progress=_progress)
-    if args.against:
+    if addon and result.names.note:
+        _say(clean(result.names.note))
+    if args.against and not addon:
         store.unload()  # one after the other: two models don't have to fit in memory, or be built the same way
         store, other = _open(args.against)
         if other == name:

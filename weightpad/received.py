@@ -25,9 +25,9 @@ MARKER, FORMAT, YOURS, REPLY = "marker", "format", "yours", "reply"  # what a pi
 RIGHT, BARE, NO_START, FOREIGN, SPELLED = "right", "bare", "no_start", "foreign", "spelled"
 REPLY_TOKENS = 60
 HIDDEN_WORDS = 4   # from so many on, words that the format adds are more than the name of who is speaking
-HINT = ("The answers use no randomness, so only the format makes the difference. WeightPad can't look inside other apps. "
-        "If a model that works well here gives strange answers or doesn't stop in another app, check the chat format "
-        "(also called the chat template) there.")
+HINT = ("The answers use no randomness, so only the format makes the difference. A right format doesn't make an answer "
+        "true. WeightPad can't look inside other apps. If a model that works well here gives strange answers or doesn't "
+        "stop in another app, check the chat format (also called the chat template) there.")
 
 # The formats of other models, for a model that wasn't trained on them.
 CHATML = ("ChatML", "<|im_start|>system\n{0}<|im_end|>\n", "<|im_start|>user\n{1}<|im_end|>\n<|im_start|>assistant\n")
@@ -211,7 +211,7 @@ def compare_formats(store, instructions: str, question: str, lease=None, progres
             for i, (name, pieces, ids) in enumerate(attempts):
                 check_cancel(cancel)
                 if progress:
-                    progress(i, len(attempts), f"Answering: {title(result, name).lower()}")
+                    progress(i, len(attempts), title(result, name))
                 prompt = torch.tensor([ids])
                 inputs = {"input_ids": prompt, "attention_mask": torch.ones_like(prompt)}
                 reply = go_on(store, inputs, stops if name == RIGHT else [], REPLY_TOKENS, cancel=cancel)[1]

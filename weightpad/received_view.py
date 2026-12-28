@@ -19,8 +19,8 @@ from .received import (FORMAT, HINT, MARKER, REPLY, YOURS, Piece, ReceivedResult
                        estimate_seconds, finding, look, messages_of, notes, text_of, title, verdict)
 from .scoring import AnalysisError, cant_score
 
-EXAMPLE_INSTRUCTIONS = "You work in a shoe shop. Always answer in French. Keep it short."
-EXAMPLE_QUESTION = "When does the shop close? It closes at six."
+EXAMPLE_INSTRUCTIONS = "You work in a shoe shop. The shop closes at six. Always answer in French. Keep it short."
+EXAMPLE_QUESTION = "When does the shop close?"
 SHADE = 70  # 0-255, behind a marker; the text on it stays easy to read
 NAMES = {MARKER: "a marker, one piece to the model", FORMAT: "added by the format", YOURS: "your words",
          REPLY: "earlier replies"}

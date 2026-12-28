@@ -5,6 +5,7 @@ import copy
 import dataclasses
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -507,7 +508,8 @@ def test_a_preset_that_cant_be_written_leaves_nothing(connected, agents, qtbot, 
     assert "couldn't be written" in connected.result()["error"] and not list(preset_io.user_preset_dir().iterdir())
 
 
-@pytest.mark.parametrize("name", [agent_bridge.SOCKET_NAME, agent_bridge.SECRET_NAME, agent_bridge.LOCK_NAME])
+@pytest.mark.parametrize("name", [agent_bridge.SECRET_NAME, *(
+    () if sys.platform == "win32" else (agent_bridge.SOCKET_NAME, agent_bridge.LOCK_NAME))])
 def test_a_folder_in_the_way_is_explained(make_window, runtime, name):
     (runtime / RUN).mkdir(mode=0o700)
     (runtime / RUN / name).mkdir()

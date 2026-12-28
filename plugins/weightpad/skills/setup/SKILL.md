@@ -5,7 +5,7 @@ description: Get WeightPad connected to Claude. Use when the user wants to insta
 
 # Connecting WeightPad
 
-Find out what is missing, then help with that step only. This check changes nothing:
+On Windows, go to *On Windows* below first. On Linux and a Mac, find out what is missing, then help with that step only. This check changes nothing:
 
 ```bash
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/weightpad-mcp" --check
@@ -23,7 +23,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/weightpad-mcp" --check
 
 ## Installing
 
-WeightPad needs Python 3.11 or newer, on Linux or a Mac with an Apple chip. (It runs on Windows too, but agents can't connect to it there yet.) It downloads about 350 MB and uses about 1.4 GB of disk space, all in its own folder. Ask before you install it, and ask where it should go. Then:
+WeightPad needs Python 3.11 or newer, on Linux or a Mac with an Apple chip. It downloads about 350 MB and uses about 1.4 GB of disk space, all in its own folder. Ask before you install it, and ask where it should go. Then:
 
 ```bash
 git clone https://github.com/jahames2/weightpad.git
@@ -32,6 +32,15 @@ cd weightpad
 ```
 
 On a Mac, leave out `--install-desktop`: the user starts WeightPad by double-clicking `WeightPad.command` in that folder. On Linux they start it from their app menu. In it they pick a model to download, and turn on **Tools → Agents… → Let agents connect**. Run the check again to see what is left.
+
+## On Windows
+
+This plugin's own connection is a shell script, which Windows can't start, so WeightPad is added to Claude Code directly:
+
+1. If the user doesn't have WeightPad yet, they download it from https://github.com/jahames2/weightpad and open `WeightPad.bat`. It needs about 2 GB of disk space.
+2. They open **Tools → Agents…** in WeightPad and turn on **Let agents connect**.
+3. In the same window, under **Set up**, they choose Claude Code. It shows one command to run in PowerShell, and first another one if a part is still missing.
+4. They start Claude Code again.
 
 ## Leave to the user
 

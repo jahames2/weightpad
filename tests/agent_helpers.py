@@ -8,8 +8,10 @@ import gc
 import json
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -19,11 +21,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from conftest import build_chat_model, build_tokenizer
-from weightpad import agent_bridge
+from weightpad import agent_bridge, agent_server
 from weightpad.agents_dialog import Question
 
 __all__ = ["runtime", "controller", "agents", "Raw", "raw", "connected", "answer", "question",
-           "call", "weights", "same_weights", "RUN"]
+           "Pipe", "open_to_others", "call", "weights", "same_weights", "RUN"]
 
 RUN = "weightpad"
 
@@ -31,11 +33,10 @@ RUN = "weightpad"
 @pytest.fixture(autouse=True)
 def runtime(monkeypatch):
     """A private runtime folder with a short path: socket paths can't be longer than about 100 characters."""
-    if sys.platform == "win32":
-        pytest.skip("agents can't connect on Windows yet")
     gc.collect()  # what is left of earlier windows must go on this thread, not on whichever collects next
     folder = Path(tempfile.mkdtemp(prefix="wp-"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(folder))
+    monkeypatch.setattr(agent_server, "GOODBYE_MS", 200)
     yield folder
     shutil.rmtree(folder, ignore_errors=True)
 
@@ -61,14 +62,76 @@ def agents(make_window, monkeypatch):
         c.server.stop()
 
 
+class Pipe:
+    """The end of a Windows pipe, with the few methods of a non-blocking socket that Raw uses."""
+
+    def __init__(self, name, computer="."):
+        import _winapi
+
+        self.api, self.reading, self.writing = _winapi, None, None
+        for _ in range(500):  # the window makes room for the next one only when it gets to it
+            try:
+                self.handle = _winapi.CreateFile(rf"\\{computer}\pipe\{name}", 0xC0000000, 0, 0, 3, 0x40000000, 0)
+                return
+            except OSError as ex:
+                if ex.winerror not in (2, 231):  # no such pipe, or all of them are in use
+                    raise
+                problem = ex
+            QApplication.processEvents()
+            time.sleep(0.01)
+        raise problem
+
+    def _finish(self, job):
+        try:
+            count, error = job.GetOverlappedResult(False)
+        except OSError:
+            raise ConnectionResetError from None
+        if error == 996:  # not yet
+            raise BlockingIOError
+        return count
+
+    def recv(self, size):
+        try:
+            self.reading = self.reading or self.api.ReadFile(self.handle, size, overlapped=True)[0]
+        except OSError:
+            raise ConnectionResetError from None
+        count = self._finish(self.reading)
+        data, self.reading = bytes(self.reading.getbuffer())[:count], None
+        return data
+
+    def send(self, data):
+        try:
+            self.writing = self.writing or self.api.WriteFile(self.handle, data, overlapped=True)[0]
+        except OSError:
+            raise ConnectionResetError from None
+        count = self._finish(self.writing)
+        self.writing = None
+        return count
+
+    def close(self):
+        if self.handle is None:
+            return
+        for job in filter(None, (self.reading, self.writing)):
+            job.cancel()
+            try:
+                job.GetOverlappedResult(True)
+            except OSError:
+                pass
+        self.api.CloseHandle(self.handle)
+        self.handle = None
+
+
 class Raw:
     """Speaks the bridge's side of the protocol, or whatever a test wants to send."""
 
     def __init__(self, qtbot, runtime):
         self.qtbot, self.folder = qtbot, runtime / RUN
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.connect(str(self.folder / agent_bridge.SOCKET_NAME))
-        self.sock.setblocking(False)
+        if sys.platform == "win32":
+            self.sock = Pipe(agent_bridge.agent_windows.pipe_name(agent_bridge.read_secret(self.folder)))
+        else:
+            self.sock = socket.socket(socket.AF_UNIX)
+            self.sock.connect(str(self.folder / agent_bridge.SOCKET_NAME))
+            self.sock.setblocking(False)
         self.buffer, self.over, self.number = b"", False, 0
 
     def send(self, message):
@@ -109,7 +172,7 @@ class Raw:
         return not self.buffer
 
     def hello(self, name="Test agent", **more):
-        secret = (self.folder / agent_bridge.SECRET_NAME).read_text()
+        secret = agent_bridge.read_secret(self.folder)
         self.send({"hello": agent_bridge.HELLO, "protocol": agent_bridge.PROTOCOL, "secret": secret, "name": name,
                    **more})
 
@@ -144,6 +207,15 @@ def raw(qtbot, runtime, agents):
     yield make
     for r in made:
         r.close()
+
+
+def open_to_others(folder, yes):
+    """Let everyone on this computer look into the folder, or take that back."""
+    if sys.platform == "win32":  # S-1-1-0 is Everyone, whatever the language
+        change = ("/grant", "*S-1-1-0:(RX)") if yes else ("/remove", "*S-1-1-0")
+        subprocess.run(["icacls", str(folder), *change], check=True, capture_output=True)
+    else:
+        folder.chmod(0o755 if yes else 0o700)
 
 
 def question(qtbot, timeout=5000):

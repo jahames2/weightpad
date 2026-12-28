@@ -147,6 +147,7 @@ class ReplyInfo:
     wait: float | None = None      # seconds from the start until the first word
     writing: float = 0.0           # seconds from the first token to the last
     ending: str = "finished"       # or "stopped", "length" (the length setting), "full" (the model's limit)
+    messages: list[dict] = field(default_factory=list)  # what it answered, without what no longer fitted
     words: list[Word] = field(default_factory=list)  # how sure it was of each, once the reply is there
 
     @property
@@ -263,7 +264,7 @@ class GenWorker(QThread):
                 return worker.stop_flag.is_set()
 
         prompt = self._prompt(pane, messages, s)
-        info.prompt, info.limit = prompt.size, prompt.limit
+        info.prompt, info.limit, info.messages = prompt.size, prompt.limit, prompt.messages
         longest = s["max_tokens"] if prompt.limit is None else min(s["max_tokens"], prompt.limit - prompt.size)
         pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
         kw = dict(prompt.inputs, max_new_tokens=longest, streamer=Emit(tok, skip_prompt=True, skip_special_tokens=True),

@@ -25,6 +25,7 @@ from .experiment_page import fingerprint
 from .lease import StoreBusy
 from .preset_io import write_atomic
 from .prompting import encode_messages, model_sampling  # noqa: F401 - part of the API
+from .received_view import ReceivedDialog
 from .reference import Names, names_of
 from .widgets import ElidedLabel
 
@@ -868,6 +869,11 @@ class ChatPanel(QWidget):
                 col.set_left_out(0)
         return out
 
+    def show_received(self, bubble):
+        """The exact text a reply is an answer to."""
+        if self.store.loaded:
+            ReceivedDialog(self.store.tokenizer, bubble.received, self).exec()
+
     def _put_back(self, old: Removed):
         """Make the chat what it was before _cut_back(): the messages, their replies and what the model sees of them."""
         self._drop(self._cut_back(old.at))
@@ -968,6 +974,7 @@ class ChatPanel(QWidget):
         ai.set_waiting(True)
         ai.set_shaded(self.sure_btn.isChecked())
         ai.regenerate_requested.connect(self.regenerate)
+        ai.received_wanted.connect(self.show_received)
         self.panes[pane].add_message(user, align_right=True)
         self.panes[pane].add_message(ai)
         self._ai_bubbles[pane] = ai
@@ -1010,6 +1017,7 @@ class ChatPanel(QWidget):
             bubble.set_waiting(False)
             bubble.set_text(out)
             bubble.set_words(info.words if info else [])
+            bubble.set_received(info.messages if info else [])
             if not out.strip():
                 bubble.set_note("The model replied with nothing.")
             else:

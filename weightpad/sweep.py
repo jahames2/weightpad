@@ -282,6 +282,11 @@ def write_reply(store, prompt: str, reply_tokens: int, seed: int = 0, cancel=Non
 
 def write_tokens(store, messages: list[dict], reply_tokens: int, seed: int = 0, cancel=None):
     """The same for a conversation: (the tokens it read, the tokens it wrote, the reply as text)."""
+    return go_on(store, *encode_messages(store.tokenizer, messages), reply_tokens, seed, cancel)
+
+
+def go_on(store, inputs: dict, stops: list[str], reply_tokens: int, seed: int = 0, cancel=None):
+    """The same for model inputs, whatever they say."""
     from transformers import StoppingCriteria, StoppingCriteriaList
 
     tok, model = store.tokenizer, store.model
@@ -291,7 +296,6 @@ def write_tokens(store, messages: list[dict], reply_tokens: int, seed: int = 0, 
             check_cancel(cancel)
             return torch.zeros(input_ids.shape[0], dtype=torch.bool)
 
-    inputs, stops = encode_messages(tok, messages)
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     kw = dict(inputs, max_new_tokens=reply_tokens, do_sample=False, temperature=None, top_p=None, top_k=None,
               pad_token_id=0 if pad is None else pad, stopping_criteria=StoppingCriteriaList([Stopper()]),

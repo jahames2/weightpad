@@ -8,7 +8,7 @@
     sweep     SweepResult              layers    ImportanceResult          blind    BlindTest
     lens      LensResult               health    HealthResult
     influence InfluenceResult          checks    ChecksResult
-    blend     BlendResult
+    blend     BlendResult              received  ReceivedResult
     stale     names of the results that were measured before the latest edits, or with another second model
 
 If there is a second model, its numbers take the place of the original ones wherever two models are compared.
@@ -27,7 +27,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 
-from . import __version__, blend, checks, health, influence, lens, sweep, system, theme
+from . import __version__, blend, checks, health, influence, lens, received, sweep, system, theme
 from . import importance as layers
 from .blend_view import fill_blend_chart
 from .blind_test import verdict
@@ -116,7 +116,8 @@ def _content(store, results: dict, chat) -> list[tuple]:
     out += _edits(store.edits) + _changes(changed, names)
     stale = results.get("stale", ())
     for key, write in (("health", _health), ("checks", _checks), ("blend", _blend), ("sweep", _sweep),
-                       ("layers", _layers), ("lens", _lens), ("influence", _influence), ("blind", _blind)):
+                       ("layers", _layers), ("lens", _lens), ("influence", _influence), ("received", _received),
+                       ("blind", _blind)):
         if results.get(key) is not None:
             other = getattr(results[key], "names", names).second != names.second
             out += write(results[key], [("note", OTHER if other else STALE)] if key in stale else [],
@@ -296,6 +297,16 @@ def _influence(result, notes) -> list[tuple]:
     out += [("reply", result.names.answer(role) + (" (its beginning)" if side.cut else ""), side.reply)
             for role, side in result.sides]
     return [*out, ("small", hint_text(result))]
+
+
+def _received(result, notes) -> list[tuple]:
+    out = [("heading", "What the model really receives"), *notes, ("text", received.finding(result))]
+    for t in result.trials:
+        out += [("subheading", received.title(result, t.format)), ("text", received.about(result, t.format)),
+                ("reply", "What the model received", received.text_of(t.pieces)),
+                ("reply", "Its answer", "(broken, no reply)" if t.broken else t.reply),
+                ("text", received.verdict(result, t))]
+    return [*out, ("small", received.HINT)]
 
 
 def _blind(test, notes) -> list[tuple]:

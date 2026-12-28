@@ -18,8 +18,8 @@ from .scoring import AnalysisError
 HOW_IT_WORKS = ("Both models answer the same questions side by side. What changed, the Map and three of the "
                 "experiments then show how they differ. The second one is only read: your edits and both models' files "
                 "stay as they are, and Undo still brings back your own model's numbers.")
-LORAS = ("A LoRA works too. That is a small add-on that many training programs make instead of a whole model. Choose its "
-         "folder, and WeightPad works it into the open model's original numbers while it answers. This is only for "
+LORAS = ("A LoRA works too. That is a small add-on that many training programs make instead of a whole model. Choose "
+         "its folder, and WeightPad works it into the open model's original numbers while it answers. This is only for "
          "trying it out: a model can't be saved with a LoRA in it.")
 
 

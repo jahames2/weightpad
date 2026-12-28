@@ -199,7 +199,8 @@ def test_settings_that_cant_be_used(chat_store, make, parts, settings, why):
 
 
 @pytest.mark.parametrize("tables, why", [
-    (thin(Q, (48, 32)), "It says it was made for tiny-chat"), (thin("model.layers.7.mlp.up_proj", (64, 32)), "no place"),
+    (thin(Q, (48, 32)), "It says it was made for tiny-chat"),
+    (thin("model.layers.7.mlp.up_proj", (64, 32)), "no place"),
     (dict([*thin(Q, (32, 32)).items()][:1]), "no place"), ({"something.else": torch.zeros(2)}, "no place"),
     ({**thin(Q, (32, 32)), f"base_model.model.{Q}.lora_B.bias": torch.zeros(32)}, "no place"),
     ({"base_model.model.model.embed_tokens.lora_embedding_A": torch.zeros(2, 264)}, "words into numbers"),

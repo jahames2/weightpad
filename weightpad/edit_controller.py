@@ -27,12 +27,14 @@ from .lease import StoreBusy
 from .model_controller import RecentList
 from .model_store import EditError
 from .models_dialog import safe_name
-from .preset_io import (EXAMPLES_DIR, PresetError, example_presets, make_preset, read_preset, user_preset_dir,
-                        write_atomic, write_preset)
+from .preset_io import (EXAMPLES_DIR, PictureError, PresetError, _clean, example_presets, make_preset, read_preset,
+                        user_preset_dir, write_atomic, write_preset)
 from .preset_browser import PresetBrowser
 from .tools_panel import ToolsDialog
 
 PRESET_FILTER = "WeightPad preset (*.json)"
+LOAD_FILTER = "Presets and pictures (*.json *.png);;All files (*)"
+STEPS_SHOWN = 5  # of an experiment in a picture, in the question before it is loaded
 
 
 @contextmanager
@@ -350,7 +352,7 @@ class EditController(QObject):
         if self.win.blocked():
             return
         path, _ = QFileDialog.getOpenFileName(self.win, "Load preset", str(user_preset_dir(create=False)),
-                                              PRESET_FILTER)
+                                              LOAD_FILTER)
         if path:
             self.load_preset_file(path)
 
@@ -402,10 +404,17 @@ class EditController(QObject):
             return
         try:
             data = read_preset(path)
+        except PictureError as ex:
+            self.win.show_error("No experiment to load", str(ex))
+            return
         except PresetError as ex:
             self.win.show_error("Bad preset", "This file isn't a preset WeightPad can read. Presets are the .json "
                                 "files made by File → Save preset.", str(ex))
             return
+        shared = data.pop("from_picture", False)
+        if shared and not self._wants_picture(data):
+            return
+        sure = sure or shared
         label = data.get("name") or os.path.basename(str(path))
         if Path(path).parent != EXAMPLES_DIR:  # those have their own menu
             self._recent.add(os.path.abspath(path))
@@ -429,6 +438,40 @@ class EditController(QObject):
             if sure or QMessageBox.question(self.win, "Open the preset's model?", text,
                                             QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
                 self.win.open_model(model, then=apply)
+
+    def _wants_picture(self, data) -> bool:
+        """Say what is inside a picture before any of it is used: it can come from a stranger."""
+        edits, model, here = data["edits"], data.get("model"), self.store.model_id
+        steps = []
+        for e in edits[:STEPS_SHOWN]:  # what each one does, not what its maker calls it
+            what, where = edit_words({k: v for k, v in e.items() if k != "label"})
+            steps.append("•  " + _clean(f"{what}, {where}" if where else what, 120))
+        if len(edits) > STEPS_SHOWN:
+            steps.append(f"•  and {len(edits) - STEPS_SHOWN:,} more")
+        parts = [f"This picture holds {plural(len(edits), 'edit')}:\n" + "\n".join(steps) if edits else
+                 "This picture holds no edits, only chat settings."]
+        if data.get("description"):
+            parts.append(f"Its maker says: {data['description']}")
+        button = "Load it"
+        if model and model != here:
+            text = f"It was made for the model {model}, which will be opened"
+            if not self.win.models.available(model):
+                text, button = f"{text}. It isn't on this computer yet, so it is downloaded from Hugging Face first", \
+                    "Download and load"
+            parts.append(f"{text}.")
+        elif self.store.edits:
+            parts.append("It takes the place of your own edits. Undo brings them back.")
+        instructions = data.get("chat", {}).get("instructions", "")
+        parts.append("Your chat settings will change to those in the picture." + (
+            f" The model will be told: “{_clean(instructions, 300)}”" if instructions.strip() else ""))
+        box = QMessageBox(QMessageBox.Question, "Load this experiment?", "\n\n".join(parts), parent=self.win)
+        box.setTextFormat(Qt.PlainText)
+        load = box.addButton(button, QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(load)
+        give_room(box)
+        box.exec()
+        return box.clickedButton() is load
 
     def apply_preset(self, edits, chat_settings, label, description=None) -> bool:
         """Replace the edits with a preset's, as one step that Undo takes back."""

@@ -79,9 +79,11 @@ def _longest_run(words: list[str], fits) -> tuple[int, int, int] | None:
     for period in range(1, len(ids) // ROUNDS + 1):
         same = np.concatenate(([False], ids[period:] == ids[:-period], [False]))
         edges = np.flatnonzero(same[1:] != same[:-1])
-        for first, stop in zip(edges[::2].tolist(), edges[1::2].tolist()):
+        firsts, stops = edges[::2], edges[1::2]
+        long = stops - firsts + period >= max(ROUNDS * period, LEAST, best[2] + 1 if best else 0)
+        for first, stop in zip(firsts[long].tolist(), stops[long].tolist()):
             length = stop - first + period
-            if length < max(ROUNDS * period, LEAST) or best and length <= best[2]:
+            if best and length <= best[2]:
                 continue
             signs = not any(w[0].isalnum() for w in words[first:first + period])
             if signs and (length < LEAST_SIGNS or stop + period < len(words)):

@@ -13,7 +13,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QProgressBar, QPushButton, QSplitter,
                                QVBoxLayout, QWidget)
 
-from . import __version__, actions, help_dialogs, icons, memory, system, theme
+from . import __version__, actions, help_dialogs, icons, memory, picture, system, theme
 from .agent_bridge import remember_command
 from .agents_dialog import AgentsController, launch_command
 from .center_tabs import CenterTabs, NumbersView
@@ -537,8 +537,8 @@ class MainWindow(QMainWindow):
             return
         ev.acceptProposedAction()
         p = Path(urls[0])
-        if p.suffix.lower() == ".json" and p.name != "config.json":
-            QTimer.singleShot(0, lambda: self.load_preset_file(str(p)))  # a preset
+        if p.suffix.lower() in picture.SUFFIXES or p.suffix.lower() == ".json" and p.name != "config.json":
+            QTimer.singleShot(0, lambda: self.load_preset_file(str(p)))  # a preset, or a picture with one inside
         else:
             QTimer.singleShot(0, lambda: self.open_path(str(p)))  # both check again that nothing is running
 

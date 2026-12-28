@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import time
 import unicodedata
 from pathlib import Path
+
+from .system import WINDOWS
 
 NAME_LENGTH = 40
 UNNAMED = "unnamed agent"
@@ -56,7 +59,10 @@ def scrub(text: str) -> str:
     """Leave the user's home folder, and so often their real name, out of what an agent gets to read."""
     home = str(Path.home())
     for folder in {home, os.path.realpath(home)}:
-        if len(folder) > 1:
+        if len(folder) > 1 and WINDOWS:  # there / and \\ mean the same, and so do small and capital letters
+            parts = map(re.escape, re.split(r"[\\/]+", folder))
+            text = re.sub(r"[\\/]+".join(parts), "~", text, flags=re.IGNORECASE)
+        elif len(folder) > 1:
             text = text.replace(folder, "~")
     return text
 

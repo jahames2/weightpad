@@ -158,25 +158,34 @@ def test_a_pipe_that_isnt_private_isnt_talked_to(runtime, qtbot):
 
 def test_programs_on_other_computers_are_turned_away(agents, qtbot):
     """Through the network, even from this computer and with this user's rights."""
-    from PySide6.QtCore import QCoreApplication
-
+    free = QLocalServer()  # shows whether this computer offers pipes to the network at all
+    free.setSocketOptions(QLocalServer.WorldAccessOption)
+    assert free.listen("wp-free-" + secrets.token_hex(4))
+    near = Pipe(free.serverName())
+    qtbot.waitUntil(free.hasPendingConnections)
+    assert aw.is_on_this_computer(free.nextPendingConnection().socketDescriptor())
+    near.close()
     try:
-        pipe = Pipe(aw.pipe_name(agents.server.secret), "127.0.0.1")
+        far = Pipe(free.serverName(), "127.0.0.1")
     except OSError as ex:
         pytest.skip(f"this computer doesn't offer pipes to the network: {ex}")
-    pipe_gone = []
+    qtbot.waitUntil(free.hasPendingConnections)
+    assert not aw.is_on_this_computer(free.nextPendingConnection().socketDescriptor())
+    far.close()
+    try:
+        pipe = Pipe(aw.pipe_name(agents.server.secret), "127.0.0.1")
+    except PermissionError:
+        return
 
     def gone():
         try:
-            pipe.recv(100)
+            return not pipe.recv(100)
         except BlockingIOError:
-            pass
+            return False
         except ConnectionResetError:
-            pipe_gone.append(True)
-        return bool(pipe_gone)
+            return True
 
     qtbot.waitUntil(gone, timeout=5000)
-    QCoreApplication.processEvents()
     assert not agents.server._strangers and agents.server.waiting is None
     pipe.close()
 
@@ -244,7 +253,6 @@ def test_another_user_of_the_computer_gets_nowhere(agents, runtime, qtbot, stran
     assert started.returncode == 0, started.stderr
     qtbot.waitUntil((public / "out.json").exists, timeout=60000)
     got = json.loads((public / "out.json").read_text())
-    print(got)
     assert got.pop("a pipe for everyone") == "worked", got
     assert len(got) == 8 and set(got.values()) <= {5, 13}, got  # access denied
     assert not agents.server._strangers and agents.server.waiting is None

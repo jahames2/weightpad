@@ -284,6 +284,11 @@ def test_clean_name(given, shown):
 
 
 def test_the_home_folder_is_not_told(monkeypatch):
+    if sys.platform == "win32":
+        monkeypatch.setenv("USERPROFILE", r"C:\Users\Some.One")
+        for path in (r"C:\Users\Some.One\x", "C:/Users/Some.One/x", r"c:\\users\\some.one\\x"):
+            assert scrub(f"Can't read {path}").startswith("Can't read ~")
+        return
     monkeypatch.setenv("HOME", "/home/someone")
     assert "someone" not in scrub("Can't read /home/someone/models/x")
 
@@ -561,7 +566,7 @@ def test_the_banner_stays_while_edits_are_left(connected, agents, qtbot):
     call(connected, "apply_edit", edit=SCALE)
     connected.close()
     qtbot.waitUntil(lambda: agents.server.agent is None)
-    assert agents._toolbar.isVisible() and "1 edit it made is still" in agents.banner.doing.text()
+    assert agents._toolbar.isVisible() and "1 edit it made is still" in agents.banner.doing.full_text()
     assert not agents.banner.stop_btn.isVisible() and not agents.banner.bypass_box.isVisible()
     agents.banner.undo_btn.click()
     qtbot.waitUntil(lambda: not agents._toolbar.isVisible())

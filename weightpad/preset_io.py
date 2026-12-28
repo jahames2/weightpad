@@ -4,7 +4,7 @@
 
 User presets live in the per-user data folder (system.data_dir()),
 never inside the install folder, so pip or packaged installs work. Example presets ship
-inside the package and are only ever read.
+inside the package and are only ever read. A picture made by WeightPad can hold a preset, too (picture.py).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import unicodedata
 from contextlib import suppress
 from pathlib import Path
 
-from . import system
+from . import picture, system
 from .edits import CELL_MODES, WHOLE_OPS, EditError, is_int, is_number, validate_edits
 from .prompting import LIMITS
 
@@ -54,6 +54,10 @@ class PresetError(ValueError):
     """A preset can't be used. The message is a plain sentence."""
 
 
+class PictureError(PresetError):
+    """A picture has no preset inside that could be used. The message also says what to do about it."""
+
+
 def user_preset_dir(create: bool = True) -> Path:
     d = system.data_dir() / "presets"
     if create:
@@ -77,13 +81,18 @@ def write_preset(path, data: dict) -> Path:
     path = Path(path)
     if path.suffix != ".json":
         path = path.with_name(path.name + ".json")
-    edits = [{k: v for k, v in e.items() if k != "off"} for e in data["edits"] if not e.get("off")]
-    write_atomic(path, json.dumps({**data, "edits": edits}, indent=1))
+    write_atomic(path, preset_text(data))
     return path
 
 
-def write_atomic(path, text: str) -> None:
-    """Write a text file so that it holds either all of the new text or all of the old, even after a crash.
+def preset_text(data: dict) -> str:
+    """What a preset file holds: everything but the switched-off edits."""
+    edits = [{k: v for k, v in e.items() if k != "off"} for e in data["edits"] if not e.get("off")]
+    return json.dumps({**data, "edits": edits}, indent=1)
+
+
+def write_atomic(path, content: str | bytes) -> None:
+    """Write a file so that it holds either all of the new content or all of the old, even after a crash.
 
     A file that is replaced keeps its permissions: one that only the user may read stays that way.
     """
@@ -97,11 +106,11 @@ def write_atomic(path, text: str) -> None:
     try:
         fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0),
                      0o666 if mode is None else mode & 0o600)
-        with open(fd, "w", encoding="utf-8", newline="\n") as f:
+        with open(fd, "wb") as f:
             if mode is not None:
                 with suppress(OSError, AttributeError):  # some disks have no permissions, and Windows works differently
                     os.fchmod(fd, mode)
-            f.write(text)
+            f.write(content.encode("utf-8") if isinstance(content, str) else content)
             f.flush()
             os.fsync(f.fileno())
         system.replace(tmp, path)
@@ -110,10 +119,17 @@ def write_atomic(path, text: str) -> None:
 
 
 def read_preset(path) -> dict:
-    """Read and check a preset. Raises PresetError with a plain message if anything about it is wrong."""
+    """Read and check a preset, or one inside a picture. Raises PresetError with a plain message if anything about it
+    is wrong."""
     name = Path(path).name
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        with open(path, "rb") as f:
+            raw = f.read(16)
+            from_picture = picture.is_picture(raw) or Path(path).suffix.lower() in picture.SUFFIXES
+            raw += f.read(picture.MAX_PICTURE if from_picture else -1)
+        data = picture.read(raw) if from_picture else json.loads(raw.decode("utf-8-sig"))
+    except picture.NoExperiment as ex:
+        raise PictureError(str(ex)) from ex
     except OSError as ex:
         raise PresetError(f"Couldn't open {name}: {ex.strerror or ex}.") from ex
     except (ValueError, RecursionError) as ex:

@@ -19,8 +19,8 @@ from .received import (FORMAT, HINT, MARKER, REPLY, YOURS, Piece, ReceivedResult
                        estimate_seconds, finding, look, messages_of, notes, text_of, title, verdict)
 from .scoring import AnalysisError, cant_score
 
-EXAMPLE_INSTRUCTIONS = "You work in a shoe shop. The shop closes at six. Always answer in French. Keep it short."
-EXAMPLE_QUESTION = "When does the shop close?"
+EXAMPLE_INSTRUCTIONS = "Answer in one short sentence."
+EXAMPLE_QUESTION = "What color is the sky on a clear day?"
 SHADE = 70  # 0-255, behind a marker; the text on it stays easy to read
 NAMES = {MARKER: "a marker, one piece to the model", FORMAT: "added by the format", YOURS: "your words",
          REPLY: "earlier replies"}
@@ -169,7 +169,7 @@ class ReceivedDialog(QDialog):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setWidget(inner)
         lay.addWidget(scroll, 1)
-        self.notes = text_label(notes(pieces, bool(getattr(tok, "chat_template", None))))
+        self.notes = text_label(notes(tok, messages, pieces))
         self.notes.setVisible(bool(self.notes.text()))
         lay.addWidget(self.notes)
         row = QHBoxLayout()
@@ -258,16 +258,16 @@ class ReceivedPage(ExperimentPage):
         self.preview_box.setVisible(ready)
         if not ready:
             return
-        tok = self.store.tokenizer
+        tok, messages = self.store.tokenizer, messages_of(self.instructions.toPlainText().strip(), question)
         try:
-            pieces = look(tok, messages_of(self.instructions.toPlainText().strip(), question))
+            pieces = look(tok, messages)
         except Exception:  # noqa: BLE001 - templates raise all kinds of errors
             self.preview.show_pieces([])
             self.notes.setText("This model's own chat format has a mistake in it, so there is no text to show. Get a fresh "
                                "copy of the model, or choose another one.")
         else:
             self.preview.show_pieces(pieces)
-            self.notes.setText(notes(pieces, bool(getattr(tok, "chat_template", None))))
+            self.notes.setText(notes(tok, messages, pieces))
         self.notes.setVisible(bool(self.notes.text()))
 
     # --- settings and run

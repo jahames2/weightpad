@@ -33,6 +33,7 @@ HINT = ("The answers use no randomness, so only the format makes the difference.
 CHATML = ("ChatML", "<|im_start|>system\n{0}<|im_end|>\n", "<|im_start|>user\n{1}<|im_end|>\n<|im_start|>assistant\n")
 LLAMA2 = ("Llama 2", "[INST] <<SYS>>\n{0}\n<</SYS>>\n\n", "{1} [/INST]")
 _SLOT = re.compile("\ue100(\\d+)\ue101")  # stands for a message while the format is worked out; no font shows these
+_TYPED = re.compile(r"<\|[^|<>\s]+\|>|</?s>|\[/?INST\]|</?(?:start|end)_of_turn>")  # markers in an answer
 _MARKER_SHAPE = re.compile(r"<\S.*>|\[\S.*\]", re.S)
 
 
@@ -142,13 +143,18 @@ def hidden_words(pieces: list[Piece]) -> str:
     return " ".join(found)
 
 
-def notes(pieces: list[Piece], own_format: bool) -> str:
+def notes(tok, messages: list[dict], pieces: list[Piece]) -> str:
     """What is worth knowing about this text, in plain words, or ""."""
-    out, hidden = [], hidden_words(pieces)
+    out, hidden, split = [], hidden_words(pieces), _marker_split(tok)
+    own_format = bool(getattr(tok, "chat_template", None))
     if not own_format:
         out.append("This model came without a chat format of its own, so WeightPad uses a plain one.")
     if hidden and own_format:
         out.append(f"The model's own format added words that nobody typed here: “{hidden}”")
+    typed = next((m[0] for said in messages if split and (m := split.search(said["content"]))), None)
+    if typed:
+        out.append(f"The messages themselves contain {typed}. To the model that is a real marker, so it can take what "
+                   "follows for the words of someone else.")
     return " ".join(out)
 
 
@@ -270,7 +276,10 @@ def verdict(result: ReceivedResult, trial: Trial) -> str:
     stop = "It stopped by itself." if trial.ended else f"It was still writing after {REPLY_TOKENS} tokens."
     if trial is right:
         return stop
-    same = trial.reply == right.reply
+    same, shown = trial.reply == right.reply, _TYPED.sub("", trial.reply).strip()
+    first = "The same answer." if same else "Another answer."
+    if not same and shown == right.reply:
+        first = "The same words, but with a marker in the answer that people would see."
     share = trial.side.share(0)
     if share_text(share) == "0%":
         less = "The right format's answer is just as likely here."
@@ -278,7 +287,7 @@ def verdict(result: ReceivedResult, trial: Trial) -> str:
         less = f"Each piece of the right format's answer is on average {share_text(share)} less likely here."
     else:
         less = "The right format's answer is even a little likelier here."
-    return f"{'The same answer.' if same else 'Another answer.'} {stop} {less}"
+    return f"{first} {stop} {less}"
 
 
 def finding(result: ReceivedResult) -> str:

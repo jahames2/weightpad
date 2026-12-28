@@ -11,9 +11,9 @@ import random
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QTextCursor
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
 from . import icons, theme
@@ -23,6 +23,7 @@ from .chat_settings import DEFAULT_INSTRUCTIONS, InstructionsField, SettingsCard
 from .chat_worker import GenWorker, KeptPrompts
 from .experiment_page import fingerprint
 from .lease import StoreBusy
+from .loops import Loop, Retry, retries
 from .preset_io import write_atomic
 from .prompting import encode_messages, model_sampling  # noqa: F401 - part of the API
 from .reference import Names, names_of
@@ -57,6 +58,16 @@ class Removed:
     resent: str | None = None     # the message as the user changed it; None: only the reply was to be written again
     messages: dict[str, list] = field(default_factory=dict)  # pane -> the end of its history
     bubbles: dict[str, list] = field(default_factory=dict)
+
+
+@dataclass
+class Trying:
+    """A reply that got stuck is being written again with one setting changed."""
+    pane: str
+    retry: Retry
+    loop: Loop              # where it got stuck before
+    before: float | None    # what the setting was in the settings card, if it was changed there
+    edited: bool            # whether the numbers of the model changed as well since then
 
 
 class ChatColumn(QWidget):
@@ -361,6 +372,7 @@ class ChatPanel(QWidget):
         self.complete = False             # whether the newest message got every reply in full
         self._last_reply = None           # the reply that is being written again, and what to say if it stays the same
         self._removed: Removed | None = None  # what the reply that is being written, or was broken off, replaces
+        self._trying: Trying | None = None
         self.reset_histories()
         self._ai_bubbles: dict[str, MessageBubble] = {}
         self._stats: dict[str, object] = {}         # pane -> ReplyInfo of the newest reply
@@ -853,6 +865,59 @@ class ChatPanel(QWidget):
                 self._last_reply = reply, ("The same reply again, because the temperature is 0. Raise it in Settings "
                                            "to get different ones.")
 
+    # --- getting a reply out of a loop
+    def _offer_retries(self, bubble):
+        """What to change for another try, under the button that asked for it."""
+        pane = next(k for k, col in self.panes.items() if bubble in col.bubbles())
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        for r in retries(self.turns[-1].settings):
+            action = menu.addAction(r.name[0].upper() + r.name[1:])
+            action.setToolTip(r.why + ("" if r.value is None else " It stays that way in Settings."))
+            action.triggered.connect(lambda _on=False, r=r: self.retry(pane, r))
+        button = bubble.loop_card.retry
+        menu.popup(button.mapToGlobal(QPoint(0, button.height())))
+        return menu
+
+    def retry(self, pane: str, change: Retry):
+        """Write the last reply again with everything as it was but one setting."""
+        if self.worker or not self.turns or not self.store.loaded:
+            return
+        bubble, old = self.panes[pane].bubbles()[-1], self.turns[-1]
+        loop, reply = bubble.loop(), self.histories["edited"][-1]["content"]
+        if loop is None:
+            return
+        self.cancel_edit()
+        new = random.randrange(2**31) if change.value is None else change.value
+        if not self._start(Turn(old.text, {**old.settings, change.key: new}), len(self.turns) - 1):
+            return
+        before = None
+        if change.value is not None:
+            box = self.settings_card.rows[change.key].box
+            before = box.value()
+            box.setValue(change.value)
+        self._trying = Trying(pane, change, loop, before, old.weights != self.turns[-1].weights)
+        self._last_reply = reply, "The same reply as before: what you changed makes no difference to it."
+
+    def _undo_setting(self, tried: Trying):
+        """The old reply is back, so the setting goes back too, unless the user has changed it since."""
+        box = self.settings_card.rows[tried.retry.key].box
+        if tried.before is not None and abs(box.value() - tried.retry.value) < 1e-9:
+            box.setValue(tried.before)
+
+    def _say_tried(self, tried: Trying):
+        with_ = f"With {tried.retry.name}" + (" and your newer edits" if tried.edited else "")
+        loop = self.panes[tried.pane].bubbles()[-1].loop()
+        if loop is None:
+            text = f"{with_}, the reply no longer gets stuck."
+        elif loop.to_the_end:
+            text = f"{with_}, the reply still gets stuck. Try another change."
+        else:
+            text = f"{with_}, the reply still repeats itself for a while, but gets out of it."
+        self._say_ended(text, False, True)
+        self.bring_back.setText("Bring the old one back")
+
     def _cut_back(self, n: int) -> Removed:
         """Take out everything after the first n messages and their replies."""
         out = Removed(n, self.turns[n:], dict(self.left_out), self._ai_bubbles, self._stats,
@@ -891,6 +956,7 @@ class ChatPanel(QWidget):
         if self._removed:
             self._drop(self._removed)
             self._removed = None
+        self._trying = None
         self.ended.hide()
 
     def _bring_back(self):
@@ -898,6 +964,9 @@ class ChatPanel(QWidget):
         self.cancel_edit()
         old, self._removed = self._removed, None
         self._put_back(old)
+        if self._trying:
+            self._undo_setting(self._trying)
+            self._trying = None
         self.ended.hide()
         self._show_state()
         self.refresh_state()
@@ -908,6 +977,7 @@ class ChatPanel(QWidget):
         self.ended_text.setProperty("role", "warning" if warn else "muted")
         theme.repolish(self.ended_text)
         self.bring_back.setVisible(offer)
+        self.bring_back.setText("Bring them back")
         self.ended.show()
 
     def _start(self, turn: Turn, at: int | None = None) -> bool:
@@ -968,6 +1038,7 @@ class ChatPanel(QWidget):
         ai.set_waiting(True)
         ai.set_shaded(self.sure_btn.isChecked())
         ai.regenerate_requested.connect(self.regenerate)
+        ai.retry_requested.connect(self._offer_retries)
         self.panes[pane].add_message(user, align_right=True)
         self.panes[pane].add_message(ai)
         self._ai_bubbles[pane] = ai
@@ -1010,6 +1081,7 @@ class ChatPanel(QWidget):
             bubble.set_waiting(False)
             bubble.set_text(out)
             bubble.set_words(info.words if info else [])
+            bubble.set_loop(info.loop if info else None)
             if not out.strip():
                 bubble.set_note("The model replied with nothing.")
             else:
@@ -1028,6 +1100,8 @@ class ChatPanel(QWidget):
     def _ending_note(self, info, pane) -> str:
         if info.ending == "stopped":
             return "The reply was stopped here."
+        if info.ending == "length" and info.loop and info.loop.to_the_end:  # a longer one would only go on like that
+            return f"Cut off after {_count(info.tokens, 'token')}."
         if info.ending == "length":
             return f"Cut off after {_count(info.tokens, 'token')}. Allow longer replies in Settings."
         if info.ending == "full":
@@ -1096,6 +1170,9 @@ class ChatPanel(QWidget):
         if removed and self._answered("edited") == removed.at and not fresh.text().strip():
             self._removed = None  # nothing came in place of the old messages, so they stay
             self._put_back(removed)
+            if self._trying:
+                self._undo_setting(self._trying)
+                self._trying = None
             self._say_ended(f"{err} Your chat is as it was." if err else
                             "Stopped before the new reply began. Your chat is as it was.", bool(err), False)
             if removed.resent is not None:  # back to changing that message
@@ -1107,6 +1184,8 @@ class ChatPanel(QWidget):
             self._say_ended("The new reply broke off. You can still bring back the messages it replaced." if err else
                             "The new reply was stopped. You can still bring back the messages it replaced.",
                             False, True)
+        elif removed and self._trying:
+            self._say_tried(self._trying)
         else:
             self._forget_removed()
         # a reply that never completed (an error, or Stop before Compare ran) leaves a dangling user turn

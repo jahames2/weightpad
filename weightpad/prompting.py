@@ -26,22 +26,29 @@ def encode_messages(tok, messages):
     Some models refuse a system message and some have no chat format at all; both can still chat.
     """
     if not getattr(tok, "chat_template", None):
-        names = {"system": "", "user": "User: ", "assistant": "Assistant: "}
-        text = "\n".join(names[m["role"]] + m["content"] for m in messages) + "\nAssistant:"
-        enc, stops = tok(text, return_tensors="pt"), ["\nUser:"]
+        enc, stops = tok(chat_text(tok, messages), return_tensors="pt"), ["\nUser:"]
     else:
-        def apply(msgs):
-            return tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt", return_dict=True)
-
-        try:
-            enc = apply(messages)
-        except Exception:  # noqa: BLE001 - templates raise all kinds of errors
-            if messages[0]["role"] != "system" or len(messages) < 2:
-                raise
-            first = {**messages[1], "content": messages[0]["content"] + "\n\n" + messages[1]["content"]}
-            enc = apply([first, *messages[2:]])
+        enc = _use_template(tok, messages, add_generation_prompt=True, return_tensors="pt", return_dict=True)
         stops = []
     return {k: enc[k] for k in ("input_ids", "attention_mask") if k in enc}, stops
+
+
+def chat_text(tok, messages, start: bool = True) -> str:
+    """The same conversation as the text those inputs stand for. `start`: with the sign that a reply comes next."""
+    if getattr(tok, "chat_template", None):
+        return _use_template(tok, messages, add_generation_prompt=start, tokenize=False)
+    names = {"system": "", "user": "User: ", "assistant": "Assistant: "}
+    return "\n".join(names[m["role"]] + m["content"] for m in messages) + ("\nAssistant:" if start else "")
+
+
+def _use_template(tok, messages, **kw):
+    try:
+        return tok.apply_chat_template(messages, **kw)
+    except Exception:  # noqa: BLE001 - templates raise all kinds of errors
+        if messages[0]["role"] != "system" or len(messages) < 2:
+            raise
+        first = {**messages[1], "content": messages[0]["content"] + "\n\n" + messages[1]["content"]}
+        return tok.apply_chat_template([first, *messages[2:]], **kw)
 
 
 @dataclass
@@ -51,6 +58,7 @@ class Prompt:
     left_out: int       # how many of the oldest questions, with their replies, didn't fit
     size: int           # in tokens
     limit: int | None   # how many tokens the model can read at once, if it says so
+    messages: list[dict]  # the ones that did fit
 
 
 def fit_prompt(tok, messages, limit: int | None, reply_tokens: int, left_out: int = 0) -> Prompt:
@@ -64,8 +72,9 @@ def fit_prompt(tok, messages, limit: int | None, reply_tokens: int, left_out: in
     most = len(rest) // 2
 
     def encode(n):
-        inputs, stops = encode_messages(tok, system + rest[2 * n:])
-        return Prompt(inputs, stops, n, inputs["input_ids"].shape[1], limit)
+        kept = system + rest[2 * n:]
+        inputs, stops = encode_messages(tok, kept)
+        return Prompt(inputs, stops, n, inputs["input_ids"].shape[1], limit, kept)
 
     prompt = encode(min(left_out, most))
     if limit is None:

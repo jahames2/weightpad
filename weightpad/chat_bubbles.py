@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePo
 
 from . import icons, theme
 from .confidence import Word, percent
+from .loops import Loop
 
 PARAGRAPH_GAP = 8
 # Stand for "a difference starts/ends here" inside a text until it is HTML. Private characters no font shows.
@@ -28,7 +29,10 @@ _OPEN, _CLOSE = "\ue000", "\ue001"
 # The same for a word that is shaded by how sure the model was of it: its number and shade are between the first two.
 _WORD_OPEN, _WORD_SET, _WORD_CLOSE = "\ue002", "\ue003", "\ue004"
 _WORD_MARK = re.compile(f"{_WORD_OPEN}(\\d+):(\\d+){_WORD_SET}")
-_ANY_MARK = re.compile(f"{_WORD_MARK.pattern}|[{_OPEN}-{_WORD_CLOSE}]")
+# A round of a reply that got stuck. Every other one gets the second colour, so that they can be counted.
+_ROUND_OPEN = "\ue005\ue006"
+_ROUND_SHADES = 0.34, 0.16
+_ANY_MARK = re.compile(f"{_WORD_MARK.pattern}|[{_OPEN}-{_ROUND_OPEN[-1]}]")
 UNSURE_SHADE = 0.55  # how much of the colour a wild guess gets; text stays >= 4.5:1 on it
 
 _FENCE = re.compile(r"^[ \t]*```([^`\n]*)(?:\n(.*?)(?:^[ \t]*```[ \t]*$|\Z)|\Z)", re.S | re.M)
@@ -83,7 +87,13 @@ def unsure_color(chance: float) -> str:
     return _blend("brand", "surface", UNSURE_SHADE * guess)
 
 
+def round_color(i: int) -> str:
+    return _blend("warning", "surface", _ROUND_SHADES[i % 2])
+
+
 def _show_marks(text: str) -> str:
+    for i, mark in enumerate(_ROUND_OPEN):
+        text = text.replace(mark, f'<span style="background-color:{round_color(i)};">')
     text = _WORD_MARK.sub(  # a link, so that Qt can tell which word the pointer is on
         lambda m: f'<a href="{m[1]}" style="color:{theme.hex_("text")}; text-decoration:none;'
                   + (f' background-color:{unsure_color(int(m[2]) / 100)};' if int(m[2]) < 100 else "") + '">', text)
@@ -190,14 +200,30 @@ def _marked(text: str, spans, opening=lambda i: _OPEN, closing=_CLOSE) -> str:
     return "".join([*out, clean[pos:]])
 
 
+def _loop_marked(text: str, loop: Loop, marks) -> str:
+    """Mark every round but the first, and up to there where the reply differs from the other model's."""
+    spans = [(a, min(b, loop.start)) for a, b in marks if a < loop.start]
+    signs = [_OPEN] * len(spans)
+    ends = [*(start for start, _end in loop.rounds[2:]), loop.rounds[-1][1], loop.end]
+    for i, (start, end) in enumerate(zip([loop.start, *ends], ends)):
+        words = [m.span() for m in _WORD.finditer(text, start, end) if not _is_bullet(text, m)]
+        joined = _join(text, words)
+        spans += joined
+        signs += [_ROUND_OPEN[i % 2]] * len(joined)
+    return _marked(text, spans, signs.__getitem__)
+
+
+def _is_bullet(text: str, m) -> bool:
+    return m[0] in "-+" and not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip()
+
+
 # ------------------------------------------------------------------------ how sure the model was
 def _shaded(text: str, words: list[Word]) -> str:
     """Mark every word with its number and chance. Markdown signs are left alone, or they would stop working."""
     spans, numbers = [], []
     for i, word in enumerate(words):
         for m in _NO_SIGNS.finditer(text, word.start, word.end):
-            bullet = m[0] in "-+" and not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip()
-            if not bullet:
+            if not _is_bullet(text, m):
                 spans.append(m.span())
                 numbers.append(i)
 
@@ -450,6 +476,8 @@ class MessageBubble(QFrame):
 
     edit_requested = Signal(object)
     regenerate_requested = Signal()
+    received_wanted = Signal(object)  # to see the exact text this reply is an answer to
+    retry_requested = Signal(object)  # with one setting changed
 
     def __init__(self, speaker_role: str, speaker: str):
         super().__init__()
@@ -463,6 +491,8 @@ class MessageBubble(QFrame):
         self._note = self._facts = self._verdict = ""
         self._marks: list[tuple[int, int]] = []
         self._words: list[Word] = []
+        self._loop: Loop | None = None
+        self.loop_card = None  # made for the few replies that got stuck
         self._shade = False    # show how sure the model was of each word, instead of the marks
         self._parts: list[TextView | CodeBlock] = []
         self._done_parts = 0   # while writing: finished paragraphs and code blocks...
@@ -482,7 +512,8 @@ class MessageBubble(QFrame):
         head.addSpacing(12)
         head.addStretch(1)
         user = speaker_role == "you"
-        self.edit_btn = self.regenerate_btn = None
+        self.edit_btn = self.regenerate_btn = self.received_btn = None
+        self.received: list[dict] = []  # the messages the model was given for this reply
         if user:
             self.edit_btn = ActionButton(self, "edit", "Edit this message and send it again from here")
             self.edit_btn.clicked.connect(self._ask_edit)
@@ -492,6 +523,10 @@ class MessageBubble(QFrame):
             self.regenerate_btn.clicked.connect(self.regenerate_requested)
             self.regenerate_btn.hide()
             head.addWidget(self.regenerate_btn)
+            self.received_btn = ActionButton(self, "markers", "See exactly what the model received for this reply")
+            self.received_btn.clicked.connect(self._ask_received)
+            self.received_btn.hide()
+            head.addWidget(self.received_btn)
         self.copy_btn = ActionButton(self, "copy", "Copy this message" if user else "Copy this reply")
         self.copy_btn.clicked.connect(self.copy)
         head.addWidget(self.copy_btn)
@@ -513,6 +548,7 @@ class MessageBubble(QFrame):
             label.setFont(small_font(label))
             label.hide()
             content.addWidget(label)
+        self._content = content
         lay.addLayout(content)
         self.restyle()
 
@@ -583,6 +619,26 @@ class MessageBubble(QFrame):
         if self._shade:
             self.flush()
 
+    def set_loop(self, loop: Loop | None):
+        """Where this reply got stuck, if it did."""
+        if loop == self._loop:
+            return
+        self._loop = loop
+        if loop and not self.loop_card:
+            from .loop_view import LoopCard
+
+            self.loop_card = LoopCard()
+            self.loop_card.retry.clicked.connect(lambda: self.retry_requested.emit(self))
+            self._content.insertWidget(self._content.indexOf(self.note_label), self.loop_card)
+        if self.loop_card:
+            self.loop_card.setVisible(loop is not None)
+            if loop:
+                self.loop_card.show_loop(self._text, loop)
+        self.flush()
+
+    def loop(self) -> Loop | None:
+        return self._loop
+
     def set_shaded(self, on: bool):
         if on != self._shade:
             self._shade = on
@@ -602,6 +658,8 @@ class MessageBubble(QFrame):
         self._done_parts = self._done_text = 0
         if self._shade and self._words:
             text = _shaded(self._text, self._words)
+        elif self._loop:
+            text = _loop_marked(self._text, self._loop, self._marks)
         else:
             text = _marked(self._text, self._marks) if self._marks else self._text
         self._draw(split_blocks(text))
@@ -649,10 +707,10 @@ class MessageBubble(QFrame):
 
     # --- actions
     def has_focus(self) -> bool:
-        return any(b.hasFocus() for b in (self.edit_btn, self.regenerate_btn, self.copy_btn) if b)
+        return any(b.hasFocus() for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn) if b)
 
     def update_actions(self):
-        for b in (self.edit_btn, self.regenerate_btn, self.copy_btn):
+        for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn):
             if b:
                 b.update()
 
@@ -668,15 +726,26 @@ class MessageBubble(QFrame):
         self.pinned = latest
         if self.regenerate_btn:
             self.regenerate_btn.setVisible(can_regenerate)
+        if self.loop_card:
+            self.loop_card.retry.setVisible(latest)
         self.update_actions()
 
     def set_locked(self, locked: bool):
         for b in (self.edit_btn, self.regenerate_btn):
             if b:
                 b.setEnabled(not locked)
+        if self.loop_card:
+            self.loop_card.retry.setEnabled(not locked)
+
+    def set_received(self, messages: list[dict]):
+        self.received = messages
+        self.received_btn.setVisible(bool(messages))
 
     def _ask_edit(self):
         self.edit_requested.emit(self)
+
+    def _ask_received(self):
+        self.received_wanted.emit(self)
 
     def copy(self):
         QGuiApplication.clipboard().setText(self._text)
@@ -701,7 +770,9 @@ class MessageBubble(QFrame):
         self.note_label.setStyleSheet(f"color: {theme.hex_('warning')};")
         self.verdict_label.setStyleSheet(f"color: {theme.hex_('edited')}; font-weight: 600;")
         self.facts_label.setStyleSheet(f"color: {theme.hex_('muted')};")
-        for b in (self.edit_btn, self.regenerate_btn, self.copy_btn):
+        for b in (self.edit_btn, self.regenerate_btn, self.received_btn, self.copy_btn):
             if b:
                 b.retint()
+        if self.loop_card:
+            self.loop_card.restyle()
         self.flush()

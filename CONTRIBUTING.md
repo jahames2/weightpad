@@ -87,10 +87,10 @@ nothing about your change. `codemagic.yaml` does the same on a Mac from Codemagi
 | `weightpad/model_store.py`, `edits.py`, `history.py` | The open model, the edits, and exact undo |
 | `weightpad/lease.py`, `jobs.py` | One job at a time on a model, and work in the background |
 | `weightpad/grid_view.py`, `tensor_panel.py`, `edits_panel.py`, `tools_panel.py` | The table of numbers, both lists on the left, and Bulk tools |
-| `weightpad/chat*.py`, `confidence.py`, `prompting.py` | The chat, its settings, writing replies, and how sure the model was of each word |
+| `weightpad/chat*.py`, `confidence.py`, `loop*.py`, `prompting.py` | The chat, its settings, writing replies, how sure the model was of each word, and where a reply got stuck |
 | `weightpad/reference.py`, `lora.py`, `comparison.py` | A second model, or a LoRA, to compare the open one with: reading and checking it, and choosing it |
 | `weightpad/diff*.py`, `stats*.py`, `model_map.py` | The What changed, Stats and Map tabs |
-| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `influence*.py`, `blind_*.py`, `health*.py`, `checks*.py`, `blend*.py`, `report.py` | The experiments and the report |
+| `weightpad/scoring.py`, `sweep*.py`, `importance.py`, `layers_view.py`, `lens*.py`, `influence*.py`, `received*.py`, `blind_*.py`, `health*.py`, `checks*.py`, `blend*.py`, `report.py` | The experiments and the report |
 | `weightpad/share*.py`, `picture.py` | A picture of an experiment to post, and the preset hidden inside it |
 | `weightpad/models*.py`, `fetch.py`, `saving.py`, `gguf_export.py`, `preset_io.py` | Finding, downloading and saving models, and preset files |
 | `weightpad/agent*.py`, `agent_guide/` | The connection for AI agents, its rules, and the guide agents read |
@@ -104,7 +104,7 @@ nothing about your change. `codemagic.yaml` does the same on a Mac from Codemagi
 ## How it is built
 
 - The parts that calculate don't use Qt, so they work without a window: `model_store`, `edits`, `history`, `diff`, `stats`,
-  `scoring`, `sweep`, `importance`, `lens`, `influence`, `confidence`, `health`, `checks`, `blend`, `terminal`, `reference`,
+  `scoring`, `sweep`, `importance`, `lens`, `influence`, `received`, `confidence`, `loops`, `health`, `checks`, `blend`, `terminal`, `reference`,
   `lora`, `prompting`, `models`, `saving`, `gguf_export`, `preset_io`, `share`, `picture` and `agent_tools`. Please
   keep it that way.
 - `ModelStore.trial()` tries edits and puts everything back. `original_weights()` swaps the original numbers in,

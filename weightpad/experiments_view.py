@@ -26,6 +26,7 @@ from .jobs import Job
 from .layers_view import LayersPage
 from .lease import StoreBusy
 from .lens_view import LensPage
+from .received_view import ReceivedPage
 from .report import save_report
 from .scoring import AnalysisError
 from .share_view import SharePage
@@ -46,6 +47,8 @@ CARDS = [
      "See each layer's best guess for the next word, and where your edits or a second model take another path."),
     ("influence", "highlight", "Which words mattered?",
      "See which of your instructions the answer really depended on, and which ones the AI ignored."),
+    ("received", "markers", "What the model really receives",
+     "See the exact text the AI gets, hidden markers included, and what a wrong format does to its answer."),
     ("blind", "blind", "Blind taste test",
      "Read two replies without names and pick the one from your model."),
     ("share", "picture", "Share as a picture",
@@ -117,7 +120,8 @@ class ExperimentsView(QWidget):
         self._report: tuple = ()
         self.pages = {"health": HealthPage(store), "checks": ChecksPage(store), "blend": BlendPage(store),
                       "sweep": SweepPage(store), "layers": LayersPage(store), "lens": LensPage(store),
-                      "influence": InfluencePage(store), "blind": BlindPage(store), "share": SharePage(store)}
+                      "influence": InfluencePage(store), "received": ReceivedPage(store),
+                      "blind": BlindPage(store), "share": SharePage(store)}
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_landing())
         for page in self.pages.values():
@@ -156,6 +160,7 @@ class ExperimentsView(QWidget):
         self.cards["layers"].button.clicked.connect(self._open_layers)
         self.cards["lens"].button.clicked.connect(self._open_lens)
         self.cards["influence"].button.clicked.connect(self._open_influence)
+        self.cards["received"].button.clicked.connect(self._open_received)
         self.cards["blind"].button.clicked.connect(self._open_blind)
         self.cards["share"].button.clicked.connect(self._open_share)
 
@@ -226,6 +231,9 @@ class ExperimentsView(QWidget):
 
     def _open_influence(self):
         self.open_experiment("influence")
+
+    def _open_received(self):
+        self.open_experiment("received")
 
     def _open_blind(self):
         self.open_experiment("blind")

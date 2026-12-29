@@ -230,6 +230,8 @@ def build_actions(win):
             ("layers", "Which layers matter most?", "layers", "Skip each layer in turn and see how much worse it gets"),
             ("lens", "Watch the answer form", "ladder", "See every layer's best guess for the next word"),
             ("influence", "Which words mattered?", "highlight", "See which parts of your text the answer depended on"),
+            ("received", "What the model really receives", "markers",
+             "See the exact text the model gets, and what a wrong chat format does to its answer"),
             ("blind", "Blind taste test", "blind", "Tell two models apart without their names"),
             ("share", "Share as a picture…", "picture",
              "A picture of an answer before and after your edits, with the edits inside the file"))]

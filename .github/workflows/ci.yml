@@ -146,6 +146,16 @@ jobs:
           if ($titles -notmatch "WeightPad" -or -not (Get-Process pythonw -ErrorAction SilentlyContinue)) {
             Write-Output "::error::The window didn't open or didn't stay open (title: $titles).%0A$log"; exit 1
           }
+      - name: An agent app can start what WeightPad wrote down, and access is off
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA\weightpad\env\Scripts\python.exe" -m pip install "mcp>=2.4,<3"
+          $command = @(Get-Content "$env:APPDATA\weightpad\agent-command")
+          Write-Output "Command: $command"
+          $said = & $command[0] $command[1..9] --check
+          Write-Output "It said: $said"
+          if ($LASTEXITCODE -ne 2 -or "$said" -notmatch "Let agents connect") { Write-Output "::error::The agent connection didn't start: $said"; exit 1 }
+          exit 0
       - name: The Start menu entry can be made
         shell: pwsh
         run: |

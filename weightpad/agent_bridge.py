@@ -3,8 +3,8 @@
 """`weightpad mcp`: the small program an agent app starts to reach the open WeightPad window.
 
 It speaks MCP with the agent over stdin and stdout, and passes every tool call on to the window through a
-private socket. It decides nothing: the window checks and asks. It connects at the first tool call, not at
-the start, because agent apps start all their MCP programs each time they open.
+private socket (on Windows a named pipe: agent_windows.py). It decides nothing: the window checks and asks. It
+connects at the first tool call, not at the start, because agent apps start all their MCP programs each time they open.
 
 Between here and the window, every message is one line of JSON:
     here:    {"hello": "weightpad-agent", "protocol": 1, "secret": …, "name": …}, then one call at a time as
@@ -26,7 +26,10 @@ from pathlib import Path
 
 from . import __version__
 from .agent_permissions import scrub
-from .system import data_dir
+from .system import WINDOWS, cache_dir, data_dir
+
+if WINDOWS:
+    from . import agent_windows
 
 PROTOCOL = 1
 HELLO = "weightpad-agent"
@@ -38,11 +41,12 @@ CANCEL_WAIT = 10.0
 SILENCE = 5.0            # seconds without news from the window before the agent is told again what it waits for
 INSTALL = "mcp>=2.4,<3"
 
-NOT_HERE = "Agents can't connect to WeightPad on Windows yet, only on Linux and macOS."
 NOT_OPEN = ("WeightPad can't be reached. Ask the user to open WeightPad, choose Tools → Agents, and turn on "
             "“Let agents connect”. Then try again.")
 STILL_WAITING = ("The user hasn't answered yet. WeightPad is asking them whether you may connect. Tell them to look at "
                  "the WeightPad window and choose Allow or Refuse, then call this tool again.")
+OPEN_KEY = "Others could read WeightPad's key for agents. Turn agent access off and on again."
+NOT_OURS = "The program at the other end isn't this user's WeightPad."
 LOST = "The connection to WeightPad ended. If the user still wants your help there, try again."
 INSTRUCTIONS = (
     "WeightPad is a desktop app in which the user looks at and edits the numbers of a small language model. You "
@@ -104,27 +108,38 @@ class UnsafeFolder(OSError):
 
 def runtime_dir(env=os.environ) -> Path:
     """Where the socket is. Agent apps often start programs without XDG_RUNTIME_DIR, so guess it as systemd does."""
+    if WINDOWS:
+        base = env.get("XDG_RUNTIME_DIR")  # only the tests set it there
+        return Path(base) / "weightpad" if base else cache_dir() / "agents"
     base = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     if os.path.isabs(base) and os.path.isdir(base):
         return Path(base) / "weightpad"
     return Path.home() / ".cache" / "weightpad" / "run"
 
 
-def check_private(path: Path, kind=stat.S_ISDIR) -> os.stat_result:
+def check_private(path: Path, kind=stat.S_ISDIR) -> None:
     """Make sure that only this user can get at `path`, and that it is what it should be and not a link."""
-    st = os.lstat(path)
-    if not kind(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o077:
+    if WINDOWS:
+        safe = agent_windows.is_private_folder(path)
+    else:
+        st = os.lstat(path)
+        safe = kind(st.st_mode) and st.st_uid == os.getuid() and not stat.S_IMODE(st.st_mode) & 0o077
+    if not safe:
         raise UnsafeFolder(f"WeightPad's private folder for agents isn't safe to use: “{path}” is a link, belongs to "
                            "someone else, or is open to other users. Delete it and turn agent access on again.")
-    return st
 
 
 def read_secret(folder: Path) -> str:
+    if WINDOWS:
+        secret = agent_windows.read_key(folder / SECRET_NAME)
+        if secret is None:
+            raise UnsafeFolder(OPEN_KEY)
+        return secret
     fd = os.open(folder / SECRET_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o077:
-            raise UnsafeFolder("Others could read WeightPad's key for agents. Turn agent access off and on again.")
+            raise UnsafeFolder(OPEN_KEY)
         return os.read(fd, 200).decode("ascii")
     finally:
         os.close(fd)
@@ -132,6 +147,8 @@ def read_secret(folder: Path) -> str:
 
 def same_user(fd: int) -> bool:
     """Whether the program at the other end of a socket runs as this user, as far as the system can tell."""
+    if WINDOWS:  # it doesn't let other users open the pipe at all
+        return agent_windows.is_on_this_computer(fd)
     mac = sys.platform == "darwin"
     if not mac and not hasattr(socket, "SO_PEERCRED"):
         return True
@@ -183,16 +200,23 @@ class Window:
         folder = runtime_dir()
         try:
             check_private(folder)
-            check_private(folder / SOCKET_NAME, stat.S_ISSOCK)
-            secret = read_secret(folder)
-            self._reader, self._writer = await self._asyncio.open_unix_connection(
-                str(folder / SOCKET_NAME), limit=MAX_REPLY)
+            if WINDOWS:
+                secret = read_secret(folder)
+                pipe = await agent_windows.connect(secret, MAX_REPLY)
+                if pipe is None:
+                    raise UnsafeFolder(NOT_OURS)
+                self._reader, self._writer = pipe
+            else:
+                check_private(folder / SOCKET_NAME, stat.S_ISSOCK)
+                secret = read_secret(folder)
+                self._reader, self._writer = await self._asyncio.open_unix_connection(
+                    str(folder / SOCKET_NAME), limit=MAX_REPLY)
         except UnsafeFolder:
             raise
         except (OSError, UnicodeDecodeError):
             raise WindowError(NOT_OPEN) from None
-        if not same_user(self._writer.get_extra_info("socket").fileno()):
-            raise UnsafeFolder("The program at the other end isn't this user's WeightPad.")
+        if not WINDOWS and not same_user(self._writer.get_extra_info("socket").fileno()):
+            raise UnsafeFolder(NOT_OURS)
         await self._send({"hello": HELLO, "protocol": PROTOCOL, "secret": secret, "name": agent})
 
     async def _wait_for_user(self, progress) -> None:
@@ -400,14 +424,13 @@ async def _serve() -> None:
 def main() -> int:
     from importlib.util import find_spec
 
-    if not hasattr(socket, "AF_UNIX"):
-        print(NOT_HERE, file=sys.stderr)
-        return 1
     if find_spec("mcp") is None:
         print("WeightPad's agent support isn't installed. Install it with:\n\n"
               f"    {install_command()}\n\nthen start the agent app again.", file=sys.stderr)
         return 1
     if "--check" in sys.argv[2:]:
+        if WINDOWS and sys.stdout:
+            sys.stdout.reconfigure(errors="replace")  # an old console may not know every character
         ready = window_open()
         print("Everything is ready: WeightPad is open and lets agents connect." if ready else NOT_OPEN)
         return 0 if ready else 2
@@ -425,6 +448,8 @@ def window_open() -> bool:
     try:
         folder = runtime_dir()
         check_private(folder)
+        if WINDOWS:
+            return agent_windows.is_held(folder / SECRET_NAME)
         with socket.socket(socket.AF_UNIX) as s:
             s.settimeout(2)
             s.connect(str(folder / SOCKET_NAME))
@@ -433,7 +458,30 @@ def window_open() -> bool:
         return False
 
 
-def install_command() -> str:
+def console_python() -> str:
+    """The Python that WeightPad runs with. On Windows the window's own, pythonw.exe, can't show any text."""
+    python = Path(sys.executable)
+    beside = python.with_name("python.exe")
+    return str(beside if WINDOWS and python.name.lower() == "pythonw.exe" and beside.is_file() else python)
+
+
+def command_line(command: list[str], windows: bool = WINDOWS) -> str:
+    """A command to paste into a terminal: PowerShell on Windows, and any other terminal elsewhere."""
+    import re
     import shlex
 
-    return f"{shlex.quote(sys.executable)} -m pip install {shlex.quote(INSTALL)}"
+    if not windows:
+        return shlex.join(command)
+    words = []
+    for word in command:
+        if word != "--" and re.fullmatch(r"[\w:\\./=-]+", word):
+            words.append(word)
+        elif re.search(r"[$`“”„]", word):  # they mean something to PowerShell between double quotes
+            words.append("'" + re.sub("(['‘’‚‛])", r"\1\1", word) + "'")
+        else:  # also “--”, or PowerShell keeps it for itself. The old Command Prompt knows these quotes too.
+            words.append(f'"{word}"')
+    return ("& " if words[0][0] in "\"'" else "") + " ".join(words)
+
+
+def install_command() -> str:
+    return command_line([console_python(), "-m", "pip", "install", INSTALL])

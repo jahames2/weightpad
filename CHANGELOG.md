@@ -2,6 +2,26 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
+## 0.7.0 — 2026-12-31
+
+- **“Share as a picture”.** One picture shows the answers from before and after your edits, with the edits inside the file.
+  Whoever drops it on WeightPad gets the same edits and the same answer, after a question. Some websites remove the hidden
+  part, so you can save a preset file as well. Your chat and its instructions stay out of the picture.
+- **“Where it got stuck” in the chat.** When a reply says the same thing over and over, the repeats are coloured, and a card
+  shows how sure the model was in each round. *Try again with one change* writes the reply again with one other setting
+  and says whether that helped. You can bring the old reply back.
+- **“What the model really receives”, a new experiment.** See the exact text behind a chat, with the markers and
+  instructions that the model's format adds, and what four wrong formats do to the answer. A button on each reply shows
+  the text it was written from.
+- **Compare with a LoRA**, the small add-on that many training programs make instead of a whole model. The chat, What
+  changed, the Map, the experiments, the report and `./run.sh check --against` all work with it, and “Blend two models”
+  sets its strength. A LoRA can be tried out, but not saved into a model.
+- **AI agents can connect on Windows**, as on Linux and macOS. It is off until you switch it on, WeightPad asks before
+  an agent connects, and other accounts on the computer are kept out. *Tools → Agents…* shows the command for your app.
+  Nobody has tried it with a real agent app on Windows yet, so please tell us how it goes.
+- Opening a LoRA as if it were a model now explains what it is, and a downloaded one is no longer listed as an interrupted
+  download.
+
 ## 0.6.0 — 2026-12-24
 
 - **“Your own checks”, a new experiment.** Write questions and what a good reply says, and see which ones the model

@@ -83,9 +83,16 @@ replies are the same word for word, but the edited model on the left was only 32
 
 <img src="docs/screenshots/how-sure.png" width="575" alt="Two identical replies. The edited model's words have much stronger shades, and a note on “Paris” says 32% sure.">
 
+**See where it got stuck.** Small models sometimes say the same thing over and over, above all after an edit. The chat
+colours the repeats and shows how the model gets surer of them round by round. *Try again with one change* writes the
+reply again with one other setting and says whether that helped.
+
+<img src="docs/screenshots/stuck.png" width="396" alt="A poem that repeats “A gentle rain, a soothing melody”. A card says: 10 times in a row, 23% sure in round 1, 99% in round 7.">
+
 **Compare two models.** Choose *Compare with another model…* in the View menu, for example the model yours was trained
 from. Both answer side by side, and *What changed* shows how far apart their numbers are. Below, the trained model on the
-left gives three names and stops. The one it was trained from doesn't know when to stop, and rambles on.
+left gives three names and stops. The one it was trained from doesn't know when to stop, and rambles on. The second one can also be a **LoRA**, the small add-on that many training
+programs make instead of a whole model.
 
 ![A trained model and the one it was trained from, answering the same question. In the middle, a list of what the training changed](docs/screenshots/two-models.png)
 
@@ -119,6 +126,12 @@ instruction counted most.
 
 <img src="docs/screenshots/words.png" width="595" alt="Instructions with shades. “Always answer in French” has 84%, “The shop closes at six” 73%, “Keep it short” only 1%.">
 
+**See what the model really receives.** A chat model never gets just your words. Its chat format adds markers that say who
+is speaking and where the answer starts. This experiment shows the exact text, and what a wrong format does to the answer,
+which is a common reason why a good model acts up in an app.
+
+<img src="docs/screenshots/received.png" width="595" alt="The exact text for a question with its markers, and the answer. Below, the same question without the markers gets a longer answer that doesn't stop.">
+
 **Check a model's health.** Some models are broken before anyone has touched them, and some were hardly trained at all.
 The *Model health check* looks at every number and tells you, even for a model you haven't opened.
 
@@ -137,8 +150,13 @@ You can try blends out, but not save them.
 - A **preset** is a small file with your list of edits. Anyone with the same model can load it and get
   the same numbers. Sixteen examples are included for three of the models
   below, and each says what it did when we measured it (File → Browse presets).
+- **Share as a picture…** (in the File menu) paints the answers from before and after your edits, and puts the edits inside
+  the file. Try it: save the picture below and drop it on WeightPad. It asks first, and then you have the same broken model.
+  Some websites remove the edits from pictures, so you can save them as a preset, too.
 - **Save model as…** writes a complete copy of the edited model: one `.gguf` file for LM Studio,
   Ollama, Jan or llama.cpp, or a folder for Python tools.
+
+<img src="docs/screenshots/share.png" width="600" alt="“What is the capital of France?” Before: Paris. After 1 edit to its numbers: St. Louis Cathedral. Below, what was changed.">
 
 WeightPad saves your unfinished edits as you work and brings them back at the next start.
 
@@ -152,8 +170,7 @@ WeightPad saves your unfinished edits as you work and brings them back at the ne
 
 WeightPad is developed on Linux. The Windows and Mac versions are newer. Every change is tested on Windows
 automatically, and on a real Mac with an M2 chip WeightPad set itself up and passed all its tests, but nobody has worked
-with it on either for long. If something doesn't work, please [tell us](CONTRIBUTING.md#reporting-a-problem). AI agents
-can't connect on Windows yet.
+with it on either for long. If something doesn't work, please [tell us](CONTRIBUTING.md#reporting-a-problem).
 
 These are the recommended models. All have the Apache-2.0 licence and download without an account.
 
@@ -179,7 +196,7 @@ computer, and the exit code says whether the model passed.
 ./run.sh health Qwen/Qwen2.5-0.5B-Instruct                 # look for broken numbers
 ```
 
-`check` can also compare with a second model (`--against`) or try a preset first (`--preset`). Add `--json` to either for a
+`check` can also compare with a second model or a LoRA (`--against`) or try a preset first (`--preset`). Add `--json` to either for a
 result that other programs can read, or `--help` for everything they can do. This is for Linux and macOS.
 
 ## App menu entry
@@ -219,6 +236,9 @@ Good to know:
 - **Comparing two models** works with the same kinds of models as *Watch the answer form*, when both are built the
   same way and use the same word pieces, such as a model and the one it was trained from. The second one has to be a
   folder or a download with `.safetensors` files. While it answers, WeightPad needs memory for both.
+- **LoRAs** are chosen in the same place, by their folder. They have to be made for the model you have open. You can try
+  one out and see what it changed, but not save a model with it inside. A few special kinds don't work, and WeightPad says
+  so.
 - **Switching off heads and neurons** needs a Llama- or Qwen2-style model. The layer test and
   *Watch the answer form* work with
   Llama, Qwen, Mistral, Phi-3 and SmolLM models.
@@ -227,8 +247,8 @@ Good to know:
 ## Let an AI agent help
 
 An AI agent, such as Claude Code or Codex, can work in the open window with you. It can look around the
-model, try an edit, measure it and explain what happened. This is off until you switch it on, and it
-needs Linux or macOS.
+model, try an edit, measure it and explain what happened. This is off until you switch it on. On Windows it is
+new: it passes automatic tests there, but nobody has used it with a real agent app yet.
 
 **What it can do, with your OK**
 
@@ -253,6 +273,16 @@ files, discarding unsaved edits and undoing your own steps still need your OK.
 > **What leaves your computer:** WeightPad itself sends nothing. But most agents use an online AI
 > service, and such an agent sends that service whatever it reads in WeightPad: names of models and
 > presets, numbers, your edits and the model's replies to it.
+
+**Set it up on Windows**
+
+1. In WeightPad, choose **Tools → Agents…** and turn on **Let agents connect**.
+2. Under **Set up an agent app**, choose your app and copy the text it shows. For Claude Code and Codex it is one command
+   for PowerShell. If a part is still missing, the window shows the command for that first.
+3. Start your agent app again and ask: *Show me around the model in WeightPad.* WeightPad then asks you whether it may
+   connect.
+
+The two lists below are for Linux and macOS.
 
 **Set it up with Claude Code**
 

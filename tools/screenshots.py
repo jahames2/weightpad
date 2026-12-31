@@ -5,9 +5,10 @@
 Usage (from the project root; needs about 5 GB of free memory and three minutes):
     QT_QPA_PLATFORM=offscreen .venv/bin/python tools/screenshots.py [OUT_DIR]
 
-Writes start.png, chat-compare.png, answer-form.png, checks.png, experiments.png, map.png, two-models.png and
-words.png.
-Qwen/Qwen2.5-0.5B-Instruct, Qwen/Qwen2.5-0.5B and HuggingFaceTB/SmolLM2-360M-Instruct have to be downloaded already.
+Writes start.png, chat-compare.png, answer-form.png, checks.png, experiments.png, map.png, two-models.png, words.png,
+received.png, share.png and stuck.png. share.png has the edits inside, like every picture shared from WeightPad.
+Qwen/Qwen2.5-0.5B-Instruct, Qwen/Qwen2.5-0.5B, HuggingFaceTB/SmolLM2-360M-Instruct and
+HuggingFaceTB/SmolLM2-135M-Instruct have to be downloaded already.
 Settings and presets go to a temporary folder in ~/.cache that is deleted afterwards.
 """
 from __future__ import annotations
@@ -36,10 +37,12 @@ from weightpad import reference, theme  # noqa: E402
 from weightpad.checks import Check, CheckList  # noqa: E402
 from weightpad.main import MainWindow  # noqa: E402
 from weightpad.preset_io import example_presets  # noqa: E402
+from weightpad.share_view import png_with_edits  # noqa: E402
 
 SIZE = (1280, 800)
 QUESTION = "Write one sentence about the sea."
 TRAINED, BASE, SMALL = "Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen2.5-0.5B", "HuggingFaceTB/SmolLM2-360M-Instruct"
+SMALLEST = "HuggingFaceTB/SmolLM2-135M-Instruct"
 
 
 def main():
@@ -78,9 +81,9 @@ def main():
     def preset(part):
         w.load_preset_file(next(p for p, _ in example_presets() if part in p.stem))
 
-    def ask(question):
+    def ask(question, tokens=60):
         w.chat.temp.setValue(0)
-        w.chat.max_tokens.setValue(60)
+        w.chat.max_tokens.setValue(tokens)
         w.chat.input.setText(question)
         w.chat.send()
         wait(lambda: not w.chat.busy())
@@ -90,17 +93,18 @@ def main():
         w.models.open_model(model_id, then=lambda: opened.append(True), confirm=False)
         wait(lambda: opened)
 
-    def page_shot(name, key):
-        """Run an experiment and take its page only, down to the last line."""
+    def page_shot(name, key, last=lambda page: page.hint):
+        """Run an experiment and take its page only, down to the last line, or to another part of it."""
         w.open_experiment(key)
         page = w.experiments.pages[key]
         page.start()
         wait(lambda: page.job is None and page.result)
         settle(1.5)
         app.focusWidget() and app.focusWidget().clearFocus()
-        end = page.hint.mapTo(page, QPoint(0, page.hint.height())).y()
+        end = last(page).mapTo(page, QPoint(0, last(page).height())).y()
         page.grab(QRect(0, 0, page.width(), end + 16)).save(str(out / f"{name}.png"))
         print("saved", out / f"{name}.png", flush=True)
+        return page
 
     def show_tensor(name, row, column):
         w.tree.expand(w.proxy.mapFromSource(w.tree_items[name].index()).parent())
@@ -180,6 +184,29 @@ def main():
         # which instruction the answer depended on
         open_model(SMALL)
         page_shot("words", "influence")
+
+        # the exact text of a question, and the first of the wrong formats
+        open_model(TRAINED)
+        w.resize(SIZE[0], 1180)
+        page_shot("received", "received", lambda page: page.cards[1])
+
+        # an experiment to share, with its edits inside the file
+        open_model(SMALLEST)
+        preset("noisy-word-table")
+        page = page_shot("share", "share")
+        (out / "share.png").write_bytes(png_with_edits(page.result, "dark"))
+
+        # a reply that got stuck, without any edits
+        w.revert_all()
+        w.chat.clear()
+        w.chat.settings_card.rows["repetition_penalty"].box.setValue(1)
+        w.chat.instructions.set_text("")
+        ask("Write a short poem about rain.", tokens=100)
+        settle(1.5)
+        reply = w.chat.panes["edited"].bubbles()[-1]
+        top, end = (reply.mapTo(w.chat, QPoint(0, y)).y() for y in (0, reply.height()))
+        w.chat.grab(QRect(0, top - 8, w.chat.width(), end - top + 16)).save(str(out / "stuck.png"))
+        print("saved", out / "stuck.png", flush=True)
         app.quit()
 
     def safe_run():

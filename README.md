@@ -170,8 +170,7 @@ WeightPad saves your unfinished edits as you work and brings them back at the ne
 
 WeightPad is developed on Linux. The Windows and Mac versions are newer. Every change is tested on Windows
 automatically, and on a real Mac with an M2 chip WeightPad set itself up and passed all its tests, but nobody has worked
-with it on either for long. If something doesn't work, please [tell us](CONTRIBUTING.md#reporting-a-problem). AI agents
-can't connect on Windows yet.
+with it on either for long. If something doesn't work, please [tell us](CONTRIBUTING.md#reporting-a-problem).
 
 These are the recommended models. All have the Apache-2.0 licence and download without an account.
 
@@ -248,8 +247,8 @@ Good to know:
 ## Let an AI agent help
 
 An AI agent, such as Claude Code or Codex, can work in the open window with you. It can look around the
-model, try an edit, measure it and explain what happened. This is off until you switch it on, and it
-needs Linux or macOS.
+model, try an edit, measure it and explain what happened. This is off until you switch it on. On Windows it is
+new: it passes automatic tests there, but nobody has used it with a real agent app yet.
 
 **What it can do, with your OK**
 
@@ -274,6 +273,16 @@ files, discarding unsaved edits and undoing your own steps still need your OK.
 > **What leaves your computer:** WeightPad itself sends nothing. But most agents use an online AI
 > service, and such an agent sends that service whatever it reads in WeightPad: names of models and
 > presets, numbers, your edits and the model's replies to it.
+
+**Set it up on Windows**
+
+1. In WeightPad, choose **Tools → Agents…** and turn on **Let agents connect**.
+2. Under **Set up an agent app**, choose your app and copy the text it shows. For Claude Code and Codex it is one command
+   for PowerShell. If a part is still missing, the window shows the command for that first.
+3. Start your agent app again and ask: *Show me around the model in WeightPad.* WeightPad then asks you whether it may
+   connect.
+
+The two lists below are for Linux and macOS.
 
 **Set it up with Claude Code**
 

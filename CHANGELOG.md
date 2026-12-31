@@ -2,7 +2,7 @@
 
 All notable changes to WeightPad. Dates are YYYY-MM-DD.
 
-## 0.7.0 — 2026-12-29
+## 0.7.0 — 2026-12-31
 
 - **“Share as a picture”.** One picture shows the answers from before and after your edits, with the edits inside the file.
   Whoever drops it on WeightPad gets the same edits and the same answer, after a question. Some websites remove the hidden
@@ -16,6 +16,9 @@ All notable changes to WeightPad. Dates are YYYY-MM-DD.
 - **Compare with a LoRA**, the small add-on that many training programs make instead of a whole model. The chat, What
   changed, the Map, the experiments, the report and `./run.sh check --against` all work with it, and “Blend two models”
   sets its strength. A LoRA can be tried out, but not saved into a model.
+- **AI agents can connect on Windows**, as on Linux and macOS. It is off until you switch it on, WeightPad asks before
+  an agent connects, and other accounts on the computer are kept out. *Tools → Agents…* shows the command for your app.
+  Nobody has tried it with a real agent app on Windows yet, so please tell us how it goes.
 - Opening a LoRA as if it were a model now explains what it is, and a downloaded one is no longer listed as an interrupted
   download.
 

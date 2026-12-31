@@ -10,6 +10,9 @@ from window_helpers import *  # noqa: F403
 from weightpad import agents_dialog
 
 
+QUOTE = '"' if sys.platform == "win32" else "'"
+
+
 def run(code):
     return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
 
@@ -18,7 +21,7 @@ def test_the_program_explains_what_is_missing():
     got = run("import sys, importlib.util as u\nfind = u.find_spec\n"
               "u.find_spec = lambda name, *a: None if name == 'mcp' else find(name, *a)\n"
               "sys.argv = ['weightpad', 'mcp']\nfrom weightpad.__main__ import main\nmain()")
-    assert got.returncode == 1 and "pip install 'mcp>=2.4,<3'" in got.stderr and "Traceback" not in got.stderr
+    assert got.returncode == 1 and "pip install " + QUOTE + "mcp>=2.4,<3" + QUOTE in got.stderr and "Traceback" not in got.stderr
     assert not got.stdout  # that belongs to the agent app
 
 

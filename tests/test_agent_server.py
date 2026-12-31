@@ -6,6 +6,7 @@ import json
 import os
 import socket
 import stat
+import sys
 import time
 
 import pytest
@@ -61,11 +62,16 @@ def test_access_is_off_until_the_user_turns_it_on(make_window, runtime, qtbot):
     c.dialog.switch.click()
     assert c.enabled and c.server.listening and "Waiting" in c.dialog.state.text()
     c.dialog.switch.click()
-    assert not c.server.listening and not (runtime / RUN / agent_bridge.SOCKET_NAME).exists()
+    assert not c.server.listening
+    assert not any((runtime / RUN / name).exists() for name in (agent_bridge.SOCKET_NAME, agent_bridge.SECRET_NAME))
     assert c.win.settings.value(ENABLED_KEY, type=bool) is False
 
 
 # --------------------------------------------------------------------- folder and files
+unix = pytest.mark.skipif(sys.platform == "win32", reason="test_agent_windows.py has it for Windows")
+
+
+@unix
 def test_only_this_user_can_reach_the_files(agents, runtime):
     folder = runtime / RUN
     assert stat.S_IMODE(folder.stat().st_mode) == 0o700
@@ -83,10 +89,10 @@ def test_an_unsafe_folder_is_refused(make_window, runtime, tmp_path, trap):
     folder = runtime / RUN
     if trap == "open":
         folder.mkdir()
-        folder.chmod(0o755)
+        open_to_others(folder, True)
     elif trap == "link":
         (tmp_path / "elsewhere").mkdir(mode=0o700)
-        folder.symlink_to(tmp_path / "elsewhere")
+        folder.symlink_to(tmp_path / "elsewhere", target_is_directory=True)
     else:
         folder.write_text("")
     c = controller(make_window())
@@ -97,6 +103,7 @@ def test_an_unsafe_folder_is_refused(make_window, runtime, tmp_path, trap):
     assert not (tmp_path / "elsewhere" / agent_bridge.SECRET_NAME).exists()
 
 
+@unix
 def test_a_folder_others_can_write_above_is_refused(make_window, runtime):
     runtime.chmod(0o777)
     c = controller(make_window())
@@ -105,6 +112,7 @@ def test_a_folder_others_can_write_above_is_refused(make_window, runtime):
     runtime.chmod(0o700)
 
 
+@unix
 def test_leftovers_of_a_crash_and_planted_links_are_replaced(make_window, runtime, tmp_path):
     folder = runtime / RUN
     folder.mkdir(mode=0o700)
@@ -276,6 +284,11 @@ def test_clean_name(given, shown):
 
 
 def test_the_home_folder_is_not_told(monkeypatch):
+    if sys.platform == "win32":
+        monkeypatch.setenv("USERPROFILE", r"C:\Users\Some.One")
+        for path in (r"C:\Users\Some.One\x", "C:/Users/Some.One/x", r"c:\\users\\some.one\\x"):
+            assert scrub(f"Can't read {path}").startswith("Can't read ~")
+        return
     monkeypatch.setenv("HOME", "/home/someone")
     assert "someone" not in scrub("Can't read /home/someone/models/x")
 
@@ -553,7 +566,7 @@ def test_the_banner_stays_while_edits_are_left(connected, agents, qtbot):
     call(connected, "apply_edit", edit=SCALE)
     connected.close()
     qtbot.waitUntil(lambda: agents.server.agent is None)
-    assert agents._toolbar.isVisible() and "1 edit it made is still" in agents.banner.doing.text()
+    assert agents._toolbar.isVisible() and "1 edit it made is still" in agents.banner.doing.full_text()
     assert not agents.banner.stop_btn.isVisible() and not agents.banner.bypass_box.isVisible()
     agents.banner.undo_btn.click()
     qtbot.waitUntil(lambda: not agents._toolbar.isVisible())
@@ -581,7 +594,7 @@ def test_activity_is_listed(connected, agents, qtbot):
 
 def test_setup_texts_are_valid():
     command = ["/opt/my apps/weightpad", "mcp"]
-    found = {app: text for app, _how, text in setup_texts(command)}
+    found = {app: text for app, _how, text in setup_texts(command, windows=False)}
     for app in ("Claude Desktop", "Cursor", "LM Studio"):
         assert json.loads(found[app])["mcpServers"]["weightpad"] == {"command": command[0], "args": ["mcp"]}
     assert found["Codex"] == "codex mcp add weightpad -- '/opt/my apps/weightpad' mcp"
@@ -589,3 +602,16 @@ def test_setup_texts_are_valid():
 
     assert json.loads(shlex.split(found["VS Code"])[2])["command"] == command[0]
     assert os.path.isabs(launch_command()[0])
+
+
+def test_setup_texts_for_windows():
+    command = [r"C:\Users\Kim Lee\env\Scripts\python.exe", r"D:\weightpad\packaging\windows\agent.py", "mcp"]
+    found = {app: text for app, _how, text in setup_texts(command, windows=True)}
+    for app, key in (("Claude Desktop", "mcpServers"), ("Cursor", "mcpServers"), ("VS Code", "servers")):
+        assert json.loads(found[app])[key]["weightpad"] == {"command": command[0], "args": command[1:]}
+    line = rf'"{command[0]}" {command[1]} mcp'
+    assert found["Claude Code"] == f'claude mcp add --scope user weightpad "--" {line}'
+    assert found["Codex"] == f'codex mcp add weightpad "--" {line}'
+    assert found["Another app"] == "& " + line
+    assert agent_bridge.command_line(["a", "it's $5"], True) == "a 'it''s $5'"
+    assert "plugin" not in json.dumps(found)

@@ -2,9 +2,9 @@
 # Copyright (C) 2026 jahames
 """Lets an agent into the open window, one at a time, and only while the user wants it there.
 
-AgentServer listens on a socket in a folder that only this user can open, and only while agent access is
-on. Whoever connects has five seconds to show the secret of this run, and then waits until the user has
-said Allow. Everything a program sends is checked here, whatever the bridge has checked already: another
+AgentServer listens on a socket in a folder that only this user can open (on Windows a named pipe, see
+agent_windows.py), and only while agent access is on. Whoever connects has five seconds to show the secret of
+this run, and then waits until the user has said Allow. Everything a program sends is checked here, whatever the bridge has checked already: another
 program of the same user could talk to the socket directly.
 
 The server shows nothing itself. It asks through `ask_user(question, answered)` and tells listeners what
@@ -23,24 +23,29 @@ from collections.abc import Generator
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtNetwork import QLocalServer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
 try:
     import fcntl
-except ImportError:  # Windows: WeightPad itself must still start
+except ImportError:  # Windows: agent_windows.py does it
     fcntl = None
 
-from .agent_bridge import (HELLO, LOCK_NAME, MAX_REPLY, MAX_REQUEST, NOT_HERE, PROTOCOL, SECRET_NAME, SOCKET_NAME,
-                           UnsafeFolder, check_private, encode, runtime_dir, same_user)
+from .agent_bridge import (HELLO, LOCK_NAME, MAX_REPLY, MAX_REQUEST, PROTOCOL, SECRET_NAME, SOCKET_NAME, UnsafeFolder,
+                           check_private, encode, runtime_dir, same_user)
 from .agent_permissions import Changes, Cooldown, Permissions, clean_name, file_text
 from .agent_tools import TOOLS, Ask, Background, ToolError, Wait, Work, busy_text, input_problem
 from .edits import EditError
 from .jobs import Job, JobCancelled
 from .lease import StoreBusy
 from .scoring import AnalysisError
+from .system import WINDOWS
+
+if WINDOWS:
+    from . import agent_windows
 
 HELLO_MS = 5000
+GOODBYE_MS = 2000        # on Windows, how long an agent has to read why it was sent away
 MAX_STRANGERS = 8        # connections that haven't shown the secret yet
 MAX_UNREAD = 4 << 20     # bytes waiting for an agent that doesn't read its answers
 RESULT_ROOM = 1024       # bytes kept free for what goes around a result
@@ -397,8 +402,25 @@ class Connection(QObject):
         self.send({"state": "closed", "message": message})
         self.closed = True
         self.socket.flush()
-        self.socket.disconnectFromServer()
+        if WINDOWS:
+            self._leave_open()
+        else:
+            self.socket.disconnectFromServer()
         self._gone()
+
+    def _leave_open(self) -> None:
+        """Hanging up a pipe throws away what the other end hasn't read yet. So give it a moment to read the goodbye and
+        hang up by itself. Nobody listens to what it says meanwhile."""
+        s = self.socket
+        s.readyRead.disconnect(self._pump)
+        s.disconnected.disconnect(self._gone)
+        if s.state() != QLocalSocket.ConnectedState:
+            return  # it goes with this connection
+        s.setParent(self.server)
+        s.disconnected.connect(s.deleteLater)
+        patience = QTimer(s, singleShot=True, interval=GOODBYE_MS)
+        patience.timeout.connect(s.abort)
+        patience.start()
 
     def _gone(self) -> None:
         self.closed = True
@@ -441,8 +463,10 @@ class AgentServer(QObject):
     @property
     def other_window(self) -> bool:
         """Whether another WeightPad window is open to agents now."""
-        if self.listening or not fcntl:
+        if self.listening:
             return False
+        if WINDOWS:
+            return agent_windows.is_held(runtime_dir() / SECRET_NAME)
         try:
             lock = os.open(runtime_dir() / LOCK_NAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
         except OSError:
@@ -461,10 +485,7 @@ class AgentServer(QObject):
         """Let agents connect. False, with `problem` set, if that isn't possible."""
         if self.listening:
             return True
-        self.problem = "" if fcntl else NOT_HERE
-        if self.problem:
-            self.state_changed.emit()
-            return False
+        self.problem = ""
         try:
             self._prepare_folder()
             self._listen()
@@ -488,6 +509,11 @@ class AgentServer(QObject):
     def _prepare_folder(self) -> None:
         folder = runtime_dir()
         folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if WINDOWS:
+            agent_windows.make_folder(folder)
+            self._check_folder(folder, (SECRET_NAME,))
+            self._folder = folder
+            return
         above = os.stat(folder.parent)
         if above.st_uid not in (0, os.getuid()) or above.st_mode & stat.S_IWOTH and not above.st_mode & stat.S_ISVTX:
             raise UnsafeFolder(f"WeightPad can't use “{folder.parent}” for its private agent connection, because other "
@@ -496,12 +522,7 @@ class AgentServer(QObject):
             folder.mkdir(mode=0o700)
         except FileExistsError:
             pass
-        check_private(folder)
-        for name in (LOCK_NAME, SOCKET_NAME, SECRET_NAME):
-            if (folder / name).is_dir() and not (folder / name).is_symlink():
-                raise UnsafeFolder(f"There is a folder called “{name}” in “{folder}”, where WeightPad needs a file of "
-                                   "that name for its private agent connection. Delete that folder, then turn agent "
-                                   "access on again.")
+        self._check_folder(folder, (LOCK_NAME, SOCKET_NAME, SECRET_NAME))
         self._folder = folder
         flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
         self._lock = os.open(folder / LOCK_NAME, flags, 0o600)
@@ -516,24 +537,44 @@ class AgentServer(QObject):
         self._lock = self._folder = None
         raise UnsafeFolder(ANOTHER_WINDOW)
 
+    @staticmethod
+    def _check_folder(folder: Path, names) -> None:
+        check_private(folder)
+        for name in names:
+            if (folder / name).is_dir() and not (folder / name).is_symlink():
+                raise UnsafeFolder(f"There is a folder called “{name}” in “{folder}”, where WeightPad needs a file of "
+                                   "that name for its private agent connection. Delete that folder, then turn agent "
+                                   "access on again.")
+
     def _listen(self) -> None:
+        self.secret = secrets.token_hex(32)
+        if WINDOWS:
+            try:
+                self._lock = agent_windows.hold_key(self._folder / SECRET_NAME, self.secret)
+            except BlockingIOError:
+                raise UnsafeFolder(ANOTHER_WINDOW) from None
+            address = agent_windows.pipe_name(self.secret)
+        else:
+            self._write_key()
+            address = str(self._folder / SOCKET_NAME)
+        server = QLocalServer(self)
+        server.setSocketOptions(QLocalServer.UserAccessOption)
+        server.setMaxPendingConnections(MAX_STRANGERS)
+        if not server.listen(address):
+            raise OSError(server.errorString())
+        server.newConnection.connect(self._knock)
+        self._server = server
+        if not WINDOWS:
+            check_private(self._folder / SOCKET_NAME, stat.S_ISSOCK)
+
+    def _write_key(self) -> None:
         """Only the holder of the lock gets here, so files that are still there belong to a WeightPad that crashed."""
         for name in (SOCKET_NAME, SECRET_NAME):
             (self._folder / name).unlink(missing_ok=True)
-        self.secret = secrets.token_hex(32)
         fd = os.open(self._folder / SECRET_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
                      0o600)
         with os.fdopen(fd, "w", encoding="ascii") as f:
             f.write(self.secret)
-        server = QLocalServer(self)
-        server.setSocketOptions(QLocalServer.UserAccessOption)
-        server.setMaxPendingConnections(MAX_STRANGERS)
-        path = self._folder / SOCKET_NAME
-        if not server.listen(str(path)):
-            raise OSError(server.errorString())
-        server.newConnection.connect(self._knock)
-        self._server = server
-        check_private(path, stat.S_ISSOCK)
 
     def _clean_up(self) -> None:
         if self._server is not None:
@@ -545,7 +586,7 @@ class AgentServer(QObject):
                 try:
                     (self._folder / name).unlink(missing_ok=True)
                 except OSError:
-                    pass  # not a file of ours; the next start says so
+                    pass  # not a file of ours; the next start says so. On Windows closing the lock deletes the key
             os.close(self._lock)  # last, so that nobody else can be using the names yet
         self._lock = self._folder = None
         self.secret = ""

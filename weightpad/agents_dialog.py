@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import shlex
 import sys
 import time
 from importlib.util import find_spec
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFra
                                QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from . import icons, system, theme
-from .agent_bridge import install_command
+from .agent_bridge import command_line, console_python, install_command
 from .agent_server import ANOTHER_WINDOW, AgentServer
 from .edit_controller import plural
 from .jobs import Job
@@ -48,37 +47,50 @@ PLUGIN = "claude plugin marketplace add jahames2/weightpad && claude plugin inst
 # --------------------------------------------------------------------------- setup texts
 def launch_command() -> list[str]:
     """How an agent app starts `weightpad mcp` on this computer, with full paths: it may start in any folder."""
-    script = Path(sys.executable).parent / "weightpad"
+    script = Path(sys.executable).parent / ("weightpad.exe" if system.WINDOWS else "weightpad")
     if script.is_file():
         return [str(script), "mcp"]
-    runner = Path(__file__).resolve().parents[1] / "run.sh"
+    folder = Path(__file__).resolve().parents[1]
+    runner = folder / ("packaging/windows/agent.py" if system.WINDOWS else "run.sh")
     if runner.is_file():
-        return [str(runner), "mcp"]
-    return [sys.executable, "-P", "-m", "weightpad", "mcp"]  # -P: never import from the folder it starts in
+        return [*([console_python()] if system.WINDOWS else []), str(runner), "mcp"]
+    return [console_python(), "-P", "-m", "weightpad", "mcp"]  # -P: never import from the folder it starts in
 
 
-def setup_texts(command: list[str]) -> list[tuple[str, str, str]]:
+def setup_texts(command: list[str], windows: bool = system.WINDOWS) -> list[tuple[str, str, str]]:
     """(app, what to do, text to copy), in each app's own format."""
-    line = shlex.join(command)
+    def line(*words):
+        return command_line([*words, *command], windows)
+
+    terminal = "PowerShell" if windows else "a terminal"
+    cursor = r"%USERPROFILE%\.cursor\mcp.json" if windows else "~/.cursor/mcp.json"
     entry = {"command": command[0], "args": command[1:]}
     parts = ",\n".join(f'      "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in entry.items())
     servers = f'{{\n  "mcpServers": {{\n    "weightpad": {{\n{parts}\n    }}\n  }}\n}}'
     merge = "If the file already lists other servers, add only the “weightpad” part next to them."
+    json_text = json.dumps({"name": "weightpad", "type": "stdio", **entry}, ensure_ascii=False)
+    add_to_claude = line("claude", "mcp", "add", "--scope", "user", "weightpad", "--")
+    if windows:  # the plugin's connection is a shell script, and Windows itself can't run those
+        claude = [("Claude Code", "Run this once in PowerShell. It works in every project after that. Then start Claude "
+                   "Code again.", add_to_claude)]
+        vs_code = ("In VS Code press Ctrl+Shift+P, choose “MCP: Open User Configuration” and put this in the file. "
+                   + merge, servers.replace('"mcpServers"', '"servers"', 1))
+    else:
+        claude = [("Claude Code", "Run this once in a terminal. It adds the WeightPad plugin: this connection, and "
+                   "guides that teach Claude how to work here. Then start Claude Code again.", PLUGIN),
+                  ("Claude Code, without the plugin", "Run this once in a terminal. It works in every project after "
+                   "that.", add_to_claude)]
+        vs_code = "Run this once in a terminal.", command_line(["code", "--add-mcp", json_text], windows)
     return [
-        ("Claude Code", "Run this once in a terminal. It adds the WeightPad plugin: this connection, and guides that "
-         "teach Claude how to work here. Then start Claude Code again.", PLUGIN),
-        ("Claude Code, without the plugin", "Run this once in a terminal. It works in every project after that.",
-         f"claude mcp add --scope user weightpad -- {line}"),
-        ("Codex", "Run this once in a terminal.", f"codex mcp add weightpad -- {line}"),
+        *claude,
+        ("Codex", f"Run this once in {terminal}.", line("codex", "mcp", "add", "weightpad", "--")),
         ("Claude Desktop", "Open Settings → Developer → Edit Config, put this in the file, save it and restart Claude. "
          + merge, servers),
-        ("Cursor", f"Put this in the file ~/.cursor/mcp.json and restart Cursor. {merge}", servers),
-        ("VS Code", "Run this once in a terminal.",
-         "code --add-mcp " + shlex.quote(json.dumps({"name": "weightpad", "type": "stdio", **entry},
-                                                    ensure_ascii=False))),
+        ("Cursor", f"Put this in the file {cursor} and restart Cursor. {merge}", servers),
+        ("VS Code", *vs_code),
         ("LM Studio", f"In the Program tab, choose Install → Edit mcp.json, and put this in. {merge}", servers),
         ("Another app", "Any app that supports MCP can connect. Add a local (stdio) server that runs this command.",
-         line),
+         line()),
     ]
 
 
@@ -421,7 +433,8 @@ class AgentsDialog(QDialog):
         page, v = self._page()
         self.missing, c = self._card()
         c.addWidget(make_label("One part still has to be installed", "title"))
-        c.addWidget(make_label("Agents need a small extra package. Run this once in a terminal:"))
+        c.addWidget(make_label("Agents need a small extra package. Run this once in "
+                               f"{'PowerShell' if system.WINDOWS else 'a terminal'}:"))
         c.addLayout(self._copyable(install_command(), lines=2)[1])
         v.addWidget(self.missing)
         self.missing.setVisible(find_spec("mcp") is None)

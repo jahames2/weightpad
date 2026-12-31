@@ -118,7 +118,8 @@ class Agent:
 
     async def _run(self):
         self.end = asyncio.Event()
-        env = {k: os.environ[k] for k in ("PATH", "HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME") if k in os.environ}
+        kept = ("PATH", "HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "USERPROFILE", "SYSTEMROOT", "LOCALAPPDATA")
+        env = {k: os.environ[k] for k in kept if k in os.environ}
         params = StdioServerParameters(command=sys.executable, args=["-m", "weightpad", "mcp"],
                                        env={**env, "XDG_RUNTIME_DIR": str(self.runtime)}, cwd=os.getcwd())
         try:
@@ -223,11 +224,11 @@ def test_without_a_window_the_agent_is_told_to_ask(state, agents, agent, runtime
             left.unlink()
         (runtime / RUN).rmdir()
     elif state == "unsafe":
-        (runtime / RUN).chmod(0o755)
+        open_to_others(runtime / RUN, True)
     got = agent.call("status")
     assert got.is_error and ("isn't safe" if state == "unsafe" else "Ask the user to open WeightPad") in text(got)
     assert not agent.call("guide", topic="edits").is_error
-    (runtime / RUN).chmod(0o700) if state == "unsafe" else None
+    open_to_others(runtime / RUN, False) if state == "unsafe" else None
 
 
 # ------------------------------------------------------------------------------ the program
